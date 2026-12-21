@@ -3,12 +3,12 @@
 Photobooth online **100% gratis** buat kalian berdua yang lagi LDR. Berdua beda kota, beda pulau, atau beda negara? Tetap bisa "foto bareng" dalam satu strip: kalian masuk ke room yang sama, hitung mundur jalan serentak di dua perangkat, lalu masing-masing mengunduh strip PNG yang sama persis.
 
 - **Tanpa install, tanpa build tool, tanpa server bayar.** Murni HTML + CSS + JavaScript.
-- **Hosting gratis di GitHub Pages** (HTTPS otomatis, syarat kamera di browser).
+- **Hosting gratis** di GitHub Pages atau Netlify (HTTPS otomatis, syarat kamera di browser).
 - **Mode online gratis** pakai Supabase Realtime (Broadcast + Presence) — cukup daftar akun Supabase, tanpa kartu kredit.
 - **Foto nggak disimpan di server mana pun.** Foto dan frame cuma "lewat" sebentar, langsung hilang setelah sesi/room ditutup.
 - **Tanpa desain berhak cipta.** Semua 4 frame bawaan digambar sendiri pakai Canvas.
 
-> Status repo ini: sudah dites end-to-end di Chrome untuk **Mode Solo**, **Mode lokal (2 tab)**, **Frame Custom (upload, drag/resize slot, simpan, kirim ke pasangan, template PNG, ekspor/impor `.pbframe`)**, dan tampilan mobile. Jalur online Supabase sudah ditulis sesuai API resmi, tapi belum bisa dites langsung dari sini karena butuh proyek Supabase milikmu sendiri (lihat [Aktifkan mode online](#2-aktifkan-mode-online-gratis-supabase)).
+> **Status:** sudah dites end-to-end di Chrome untuk **Mode Solo**, **Mode lokal (2 tab)**, **Mode online lewat proyek Supabase sungguhan** (bikin room, gabung, sinkron frame & tanggal dua arah, sesi 4 pose, unduh PNG 1080×2700, kirim frame custom 7 potongan, pasangan keluar lalu gabung lagi), editor **Frame Custom**, dan tampilan mobile. Panduan hosting tersedia untuk **Netlify (Drop)** maupun **GitHub Pages**.
 
 ---
 
@@ -17,7 +17,7 @@ Photobooth online **100% gratis** buat kalian berdua yang lagi LDR. Berdua beda 
 1. [Fitur](#fitur)
 2. [Jalanin di komputer sendiri](#jalanin-di-komputer-sendiri)
 3. [Aktifkan mode online gratis (Supabase)](#2-aktifkan-mode-online-gratis-supabase)
-4. [Deploy gratis ke GitHub Pages](#3-deploy-gratis-ke-github-pages)
+4. [Deploy gratis (Netlify atau GitHub Pages)](#3-deploy-gratis-netlify-atau-github-pages)
 5. [Biar proyek Supabase nggak di-pause (opsional)](#4-biar-proyek-supabase-nggak-di-pause-opsional)
 6. [Cara pakai](#cara-pakai)
 7. [Frame custom](#frame-custom)
@@ -82,6 +82,8 @@ Cukup sekali, sekitar 5 menit. Tidak perlu bikin tabel apa pun untuk fitur inti.
 
 5. Simpan. Muat ulang halaman: tulisan di lobby berubah jadi *"Room online siap ✨"*.
 
+> Di salinan repo ini `js/config.js` **sudah terisi** proyek Supabase-nya, jadi kalau kamu pakai proyek yang sama, langkah 1–5 di atas tidak perlu diulang.
+
 Catatan:
 
 - **Jangan pernah** menaruh *secret key* / `service_role` di `js/config.js`. Itu kunci rahasia yang bisa melewati semua aturan keamanan database.
@@ -91,19 +93,45 @@ Catatan:
 
 ---
 
-## 3. Deploy gratis ke GitHub Pages
+## 3. Deploy gratis (Netlify atau GitHub Pages)
 
-Supaya bisa dipakai berdua dari perangkat masing-masing, upload foldernya ke GitHub lalu nyalakan Pages. Repo harus **public** (Pages gratis untuk repo publik) dan akun GitHub gratis sudah cukup.
+Pilih **salah satu** hosting di bawah — keduanya otomatis memberi HTTPS (syarat kamera jalan di HP). Kalau bingung, **Netlify Drop** paling gampang karena nggak wajib punya GitHub.
 
-### Cara gampang (lewat terminal)
+### Opsi A — Netlify Drop (paling gampang, tanpa GitHub)
+
+1. Pastikan `js/config.js` sudah diisi URL + anon/publishable key Supabase, lalu tes dulu di lokal sampai lobby menulis *"Room online siap ✨"*.
+2. Bikin zip berisi hanya file situs ini: `index.html`, `favicon.svg`, `css/`, `js/`, `vendor/`. Jangan sertakan `.git/`, `.github/`, `README.md`, atau zip-nya sendiri.
+3. Daftar/masuk di <https://netlify.com>, lalu buka <https://app.netlify.com/drop>.
+4. Drag zip (atau foldernya) ke kotak drop → tunggu beberapa detik → Netlify memberi alamat acak seperti `https://calm-cupcake-12345.netlify.app`.
+5. Mau rapi? Buka **Site configuration → General → Change site name** → isi mis. `kita-booth-kalian` → alamatnya jadi `https://kita-booth-kalian.netlify.app`.
+6. Buka alamat itu dari HP kamu dan HP pasangan → selesai.
+
+Catatan Netlify:
+
+- Drag & drop **tidak auto-update**. Setiap kali ada perubahan file (termasuk ganti isi `js/config.js`), zip ulang lalu deploy ulang lewat menu **Deploys → Drag and drop** di halaman situs yang sama.
+- Kalau mau auto-update tiap `git push`, setelah repo ada di GitHub: Netlify → **Add new site → Import an existing project** → pilih repo → **Build command** kosongkan, **Publish directory** isi `.` → **Deploy**.
+- Workflow keep-alive GitHub Actions (bagian 4) **tidak jalan** di Netlify kalau repo-nya tidak ada di GitHub — lihat catatan di bagian 4 untuk alternatifnya.
+- Kuota gratis Netlify (paket Starter) ± 100 GB bandwidth/bulan, lebih dari cukup buat berdua.
+
+### Opsi B — GitHub Pages
+
+Repo harus **public** (Pages gratis untuk repo publik) dan akun GitHub gratis sudah cukup. Kalau repo lokal sudah ada (folder ini sudah di-`git init` dan di-commit di branch `main`):
+
+```bash
+cd photobooth
+# buat dulu repo kosong bernama photobooth (public, tanpa README) di https://github.com/new
+git remote add origin https://github.com/USERNAME/photobooth.git
+git push -u origin main
+```
+
+Kalau mulai dari folder baru tanpa git:
 
 ```bash
 cd photobooth
 git init
+git branch -M main
 git add .
 git commit -m "kita booth: photobooth berdua"
-git branch -M main
-# ganti USERNAME dengan username GitHub kamu, dan buat dulu repo kosong bernama photobooth di github.com/new
 git remote add origin https://github.com/USERNAME/photobooth.git
 git push -u origin main
 ```
@@ -116,7 +144,7 @@ Tunggu 1–2 menit, situs kamu ada di:
 https://USERNAME.github.io/photobooth/
 ```
 
-Bagikan alamat itu ke pasangan (boleh pakai nama repo lain, alamatnya ikut menyesuaikan). Setiap kali `git push` ke `main`, Pages otomatis memperbarui.
+Bagikan alamat itu ke pasangan (boleh pakai nama repo lain, alamatnya ikut menyesuaikan). Setiap kali `git push` ke `main`, Pages otomatis memperbarui (tunggu 1–2 menit lalu hard refresh).
 
 > Kalau mau pakai domain sendiri: tambahkan file `CNAME` di root dan atur DNS-nya (di luar cakupan README ini).
 
@@ -150,15 +178,26 @@ Repo ini sudah menyertakan workflow GitHub Actions `.github/workflows/keepalive.
      on public.ping for select
      to anon, authenticated
      using (true);
+
+   -- wajib kalau saat bikin proyek opsi "Grant API access to new tables automatically" tidak dicentang
+   grant usage on schema public to anon, authenticated;
+   grant select on public.ping to anon, authenticated;
    ```
 
    Tabel ini cuma berisi satu baris angka `1`; nggak ada data kalian di situ.
 
-2. Di repo GitHub → **Settings → Secrets and variables → Actions → New repository secret**, tambahkan dua secret:
+   Cara cek cepat: buka `https://PROYEK.supabase.co/rest/v1/ping?id=eq.1&select=id` pakai header `apikey: <anon/publishable key>` dan `Authorization: Bearer <anon/publishable key>` — kalau berhasil, hasilnya `[{"id":1}]`. (Halaman lobby juga memanggil endpoint ini otomatis tiap kali dibuka, jadi kunjungan ke situs ikut dihitung sebagai aktivitas.)
+
+2. Kalau repo ada di GitHub → **Settings → Secrets and variables → Actions → New repository secret**, tambahkan dua secret:
    - `SUPABASE_URL` → Project URL Supabase kamu
    - `SUPABASE_ANON_KEY` → anon/publishable key yang sama dengan di `js/config.js`
 
-3. Buka tab **Actions** → workflow **Supabase keep-alive** → **Run workflow** buat ngetes. Kalau hijau, beres.
+   Lalu buka tab **Actions** → workflow **Supabase keep-alive** → **Run workflow** buat ngetes. Kalau hijau, beres.
+
+3. Kalau hosting-nya di Netlify Drop dan **tidak** ada repo GitHub, workflow Actions tidak bisa dipakai. Alternatifnya:
+   - pakai cron eksternal gratis (mis. cron-job.org) buat memanggil URL REST `.../rest/v1/ping?id=eq.1&select=id` dengan header `apikey` + `Authorization` di atas tiap 3 hari, atau
+   - taruh repo di GitHub (boleh repo terpisah) supaya workflow-nya jalan, atau
+   - paling santai: buka dashboard Supabase dan klik **Resume project** kalau proyeknya ter-pause.
 
 Catatan:
 
@@ -271,7 +310,9 @@ Font diambil dari Google Fonts (`Bungee`, `Pacifico`, `Playfair Display`, `Quick
 | Foto pasangan nggak masuk di beberapa pose | Aplikasi otomatis minta kirim ulang; kalau tetap kosong, slot ditandai placeholder di strip. Ulangi sesi dengan koneksi lebih stabil. |
 | Tombol unduh nggak menghasilkan file | Browser dalam aplikasi sering memblokir unduhan. Buka di Chrome/Safari; coba lagi **Unduh PNG**. |
 | Halaman blank setelah update | Hard refresh (Ctrl+Shift+R / Cmd+Shift+R). Pastikan tidak ada file yang gagal ter-push. |
-| Keep-alive Actions gagal | Cek secret `SUPABASE_URL` & `SUPABASE_ANON_KEY`, pastikan tabel `ping` + policy sudah dibuat, dan proyek belum di-pause. |
+| Keep-alive Actions gagal | Cek secret `SUPABASE_URL` & `SUPABASE_ANON_KEY`, pastikan tabel `ping` + policy + `grant select` sudah dibuat, dan proyek belum di-pause. |
+| `.../rest/v1/ping` balas 401/403/`permission denied` | Jalankan ulang blok SQL di bagian 4 (terutama baris `grant usage` dan `grant select`), lalu cek `js/config.js` memakai anon/publishable key yang benar. |
+| Netlify menampilkan halaman lama setelah update | Deploy ulang zip-nya (Deploys → Drag and drop), tunggu status *Published*, lalu hard refresh di browser. |
 
 ---
 

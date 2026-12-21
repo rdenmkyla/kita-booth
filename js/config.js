@@ -13,6 +13,6 @@
  * Mode Lokal (2 tab di browser yang sama untuk tes).
  */
 window.PB_CONFIG = {
-  SUPABASE_URL: "",
-  SUPABASE_ANON_KEY: ""
+  SUPABASE_URL: "https://wdskcqkvsvamoqlwcine.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_uIX2j4iuQ3y-MwMhRfzwGA_36DbpnMS"
 };
