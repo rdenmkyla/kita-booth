@@ -20,22 +20,55 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
+          # buang spasi / newline yang nggak sengaja ikut ter-paste
+          SUPABASE_URL="$(printf '%s' "$SUPABASE_URL" | tr -d '[:space:]')"
+          SUPABASE_ANON_KEY="$(printf '%s' "$SUPABASE_ANON_KEY" | tr -d '[:space:]')"
+
           if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
             echo "Secret SUPABASE_URL / SUPABASE_ANON_KEY belum diisi - ping dilewati."
             echo "Lihat README bagian 'Biar proyek Supabase nggak di-pause' buat cara isinya."
             exit 0
           fi
 
+          echo "SUPABASE_URL: ${#SUPABASE_URL} karakter, awalan '${SUPABASE_URL:0:8}...'"
+          echo "SUPABASE_ANON_KEY: ${#SUPABASE_ANON_KEY} karakter, awalan '${SUPABASE_ANON_KEY:0:14}...'"
+
+          case "$SUPABASE_URL" in
+            https://*.supabase.co|https://*.supabase.co/)
+              ;;
+            *)
+              echo "::error::SUPABASE_URL harus diawali https:// dan berakhiran .supabase.co (contoh: https://abcdefgh.supabase.co). Cek lagi isi secret SUPABASE_URL."
+              exit 1
+              ;;
+          esac
+
+          case "$SUPABASE_ANON_KEY" in
+            eyJ*|sb_publishable_*)
+              ;;
+            *)
+              echo "::error::SUPABASE_ANON_KEY harus diawali 'eyJ' (anon key lama) atau 'sb_publishable_' (publishable key). Jangan pakai service_role / sb_secret_."
+              exit 1
+              ;;
+          esac
+
           base="${SUPABASE_URL%/}"
           url="$base/rest/v1/ping?id=eq.1&select=id"
           body_file="$(mktemp)"
 
+          set +e
           code="$(curl -sS --max-time 30 -o "$body_file" -w '%{http_code}' "$url" \
             -H "apikey: $SUPABASE_ANON_KEY" \
-            -H "Authorization: Bearer $SUPABASE_ANON_KEY" || echo '000')"
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY")"
+          curl_rc=$?
+          set -e
 
-          echo "HTTP $code"
+          echo "HTTP $code (curl exit $curl_rc)"
           cat "$body_file"; echo
+
+          if [ "$curl_rc" -ne 0 ]; then
+            echo "::error::curl gagal (exit $curl_rc). Biasanya karena SUPABASE_URL salah format / ada karakter aneh, atau DNS/jaringan runner bermasalah. Cek pesan error curl di atas."
+            exit 1
+          fi
 
           if [ "$code" != "200" ]; then
             echo "::error::Ping gagal (HTTP $code). Cek: (1) proyek Supabase belum di-pause? (2) SUPABASE_URL & SUPABASE_ANON_KEY benar? (3) tabel public.ping + policy select sudah dibuat sesuai README?"
