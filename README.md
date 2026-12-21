@@ -10,6 +10,10 @@ Photobooth online **100% gratis** buat kalian berdua yang lagi LDR. Berdua beda 
 
 > **Status:** sudah dites end-to-end di Chrome untuk **Mode Solo**, **Mode lokal (2 tab)**, **Mode online lewat proyek Supabase sungguhan** (bikin room, gabung, sinkron frame & tanggal dua arah, sesi 4 pose, unduh PNG 1080×2700, kirim frame custom 7 potongan, pasangan keluar lalu gabung lagi), editor **Frame Custom**, dan tampilan mobile. Panduan hosting tersedia untuk **Netlify (Drop)** maupun **GitHub Pages**.
 
+**Link:**
+- 🌐 Situs online: <https://kita-booth.netlify.app>
+- 💻 Repo GitHub: <https://github.com/rdenmkyla/kita-booth>
+
 ---
 
 ## Daftar isi
