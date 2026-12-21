@@ -1,7 +1,8 @@
 /*
  * Editor Frame Custom:
  * - upload gambar background (PNG/JPG/WebP, maks 5 MB) -> dikonversi ke WebP 1080x2700
- * - 8 slot foto (A1-A4 kiri / B1-B4 kanan) bisa digeser & di-resize
+ *  - 8 slot foto (4 pose x 2 orang) bisa digeser & di-resize
+ * - kotak foto bisa dihapus / ditambah (1..16 kotak, maks 8 pose per sisi)
  * - simpan ke IndexedDB, template PNG, ekspor/impor .pbframe
  */
 (function () {
@@ -143,6 +144,90 @@
       }
       ctx.restore();
     }
+    updateEditorMeta();
+  }
+
+  /* ---------- tambah / hapus kotak foto ---------- */
+
+  function rectFree(x, y, w, h, slots) {
+    return !slots.some((s) => x < s.x + s.w && x + w > s.x && y < s.y + s.h && y + h > s.y);
+  }
+
+  function findSpot(slots, w, h) {
+    const xs = [PB.Frames.COL_X[0] / PB.Frames.STRIP_W, PB.Frames.COL_X[1] / PB.Frames.STRIP_W, 0.04, 0.36, 0.63];
+    for (const x of xs) {
+      if (x + w > 1) continue;
+      for (let y = 0.03; y + h <= 0.985; y += 0.03) {
+        if (rectFree(x, y, w, h, slots)) return { x, y };
+      }
+    }
+    const n = slots.length;
+    return {
+      x: Math.max(0, Math.min(1 - w, 0.06 + (n % 6) * 0.05)),
+      y: Math.max(0, Math.min(1 - h, 0.06 + (n % 5) * 0.06))
+    };
+  }
+
+  function addSlot() {
+    if (st.slots.length >= PB.Frames.MAX_SLOTS) {
+      U.toast(`Maksimal ${PB.Frames.MAX_SLOTS} kotak foto.`, 'info', 2600);
+      return;
+    }
+    const countA = st.slots.filter((s) => s.who === 'a').length;
+    const countB = st.slots.filter((s) => s.who === 'b').length;
+    let who = st.selected != null && st.slots[st.selected]
+      ? st.slots[st.selected].who
+      : (countA <= countB ? 'a' : 'b');
+    let countWho = who === 'a' ? countA : countB;
+    if (countWho >= PB.Frames.MAX_POSES) {
+      const other = who === 'a' ? 'b' : 'a';
+      const otherCount = other === 'a' ? countA : countB;
+      if (otherCount >= PB.Frames.MAX_POSES) {
+        U.toast(`Maksimal ${PB.Frames.MAX_POSES} pose per sisi.`, 'info', 2800);
+        return;
+      }
+      U.toast(`Sisi ${who.toUpperCase()} sudah ${PB.Frames.MAX_POSES} pose — kotak baru ditaruh di sisi ${other.toUpperCase()}.`, 'info', 3200);
+      who = other;
+      countWho = otherCount;
+    }
+    const w = PB.Frames.SLOT_W / PB.Frames.STRIP_W;
+    const h = PB.Frames.SLOT_H / PB.Frames.STRIP_H;
+    const spot = findSpot(st.slots, w, h);
+    st.slots.push({ who, pose: countWho, x: spot.x, y: spot.y, w, h });
+    st.slots = PB.Frames.compactPoses(st.slots);
+    st.selected = st.slots.length - 1;
+    st.drag = null;
+    drawEditor();
+  }
+
+  function deleteSelectedSlot() {
+    if (st.selected == null || !st.slots[st.selected]) {
+      U.toast('Klik dulu kotak foto yang mau dihapus.', 'info', 2400);
+      return;
+    }
+    if (st.slots.length <= 1) {
+      U.toast('Minimal harus ada 1 kotak foto di frame.', 'info', 2600);
+      return;
+    }
+    st.slots.splice(st.selected, 1);
+    st.slots = PB.Frames.compactPoses(st.slots);
+    st.selected = null;
+    st.drag = null;
+    drawEditor();
+  }
+
+  function updateEditorMeta() {
+    const info = $id('editor-slot-info');
+    const delBtn = $id('btn-editor-del-slot');
+    const addBtn = $id('btn-editor-add-slot');
+    const slots = st.slots || [];
+    const countA = slots.filter((s) => s.who === 'a').length;
+    const countB = slots.filter((s) => s.who === 'b').length;
+    const poses = PB.Frames.poseCount({ slots });
+    const sel = st.selected != null && slots[st.selected] ? ` · dipilih ${PB.Frames.labelForSlot(slots[st.selected])}` : '';
+    if (info) info.textContent = `${slots.length} kotak foto · ${poses} pose (A: ${countA} · B: ${countB})${sel}`;
+    if (delBtn) delBtn.disabled = st.selected == null || slots.length <= 1;
+    if (addBtn) addBtn.disabled = slots.length >= PB.Frames.MAX_SLOTS;
   }
 
   /* ---------- hit testing & drag ---------- */
@@ -247,6 +332,7 @@
       const kb = Math.round(blob.size / 1024);
       setFileInfo(`Gambar siap (${file.name}, ${Math.round(file.size / 1024)} KB → dikompres ${kb} KB).`);
       drawEditor();
+      updateEditorMeta();
     } catch (err) {
       console.error(err);
       setFileInfo('Gagal memproses gambar. Coba file lain.');
@@ -364,7 +450,7 @@
       st.editingId = record.id;
       await refreshSaved();
       closeModal();
-      U.toast(`Frame "${record.name}" tersimpan ✨`, 'success');
+      U.toast(`Frame "${record.name}" tersimpan ✨ (${slots.length} kotak · ${PB.Frames.poseCount({ slots })} pose)`, 'success');
       const a = app();
       if (a && typeof a.onFrameSaved === 'function') await a.onFrameSaved(recordToFrame(record));
     } catch (err) {
@@ -506,7 +592,8 @@
       nm.textContent = rec.name;
       const meta = document.createElement('div');
       meta.className = 'saved-meta';
-      meta.textContent = 'Frame custom';
+      const poseN = Math.max(1, PB.Frames.poseCount({ slots: rec.slots || [] }) || 1);
+      meta.textContent = `Frame custom · ${(rec.slots || []).length} kotak · ${poseN} pose`;
       info.append(nm, meta);
 
       const btns = document.createElement('div');
@@ -589,11 +676,20 @@
     $id('btn-close-editor').addEventListener('click', closeModal);
     e.modal.addEventListener('click', (ev) => { if (ev.target === e.modal) closeModal(); });
     document.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape' && !e.modal.classList.contains('hidden')) closeModal();
+      if (e.modal.classList.contains('hidden')) return;
+      if (ev.key === 'Escape') { closeModal(); return; }
+      if (ev.key === 'Delete' || ev.key === 'Backspace') {
+        const t = ev.target;
+        if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+        ev.preventDefault();
+        deleteSelectedSlot();
+      }
     });
 
     $id('btn-upload-bg').addEventListener('click', () => e.fileBg.click());
     $id('btn-editor-template').addEventListener('click', downloadTemplate);
+    $id('btn-editor-add-slot').addEventListener('click', addSlot);
+    $id('btn-editor-del-slot').addEventListener('click', deleteSelectedSlot);
     $id('btn-editor-reset').addEventListener('click', () => {
       st.slots = PB.Frames.defaultSlots();
       st.selected = null;

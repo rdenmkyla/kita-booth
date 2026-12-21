@@ -145,7 +145,7 @@
       <header class="modal-head">
         <div>
           <h2 id="editor-title">Frame Custom</h2>
-          <p class="hint">Upload gambar, atur posisi 8 kotak foto, simpan. Bisa langsung dikirim ke pasangan.</p>
+          <p class="hint">Upload gambar, atur kotak foto sesuka hati — bisa ditambah/dihapus, jadi jumlah pose bebas. Bisa langsung dikirim ke pasangan.</p>
         </div>
         <button id="btn-close-editor" class="icon-btn" type="button" aria-label="Tutup editor">×</button>
       </header>
@@ -153,7 +153,8 @@
       <div class="editor-grid">
         <div class="editor-canvas-wrap">
           <canvas id="editor-canvas" width="648" height="1620" aria-label="Editor posisi slot frame"></canvas>
-          <p id="editor-hint" class="hint center">Tarik kotak buat mindahin · tarik sudut kanan-bawah buat ngubah ukuran</p>
+          <p id="editor-slot-info" class="hint center">8 kotak foto · 4 pose (A: 4 · B: 4)</p>
+          <p id="editor-hint" class="hint center">Klik kotak buat pilih · tarik buat mindahin · tarik sudut kanan-bawah buat resize · Delete atau tombol Hapus buat buang kotak</p>
         </div>
 
         <div class="editor-side">
@@ -168,6 +169,10 @@
             <input id="editor-name" class="input" type="text" maxlength="30" placeholder="mis. Anniv Kita">
             <button id="btn-editor-save" class="btn primary full" type="button">2 · Simpan &amp; Pakai</button>
             <div class="btn-row">
+              <button id="btn-editor-add-slot" class="btn tiny ghost" type="button">＋ Tambah kotak</button>
+              <button id="btn-editor-del-slot" class="btn tiny danger" type="button" disabled>Hapus kotak terpilih</button>
+            </div>
+            <div class="btn-row">
               <button id="btn-editor-reset" class="btn tiny ghost" type="button">Reset posisi slot</button>
               <button id="btn-editor-new" class="btn tiny ghost" type="button">Frame baru</button>
             </div>
@@ -181,7 +186,7 @@
             <div id="saved-frames" class="saved-frames"></div>
           </div>
 
-          <p class="hint">Sisi A (kiri) = pembuat room · sisi B (kanan) = pasangan. Frame tersimpan cuma di browser ini — ekspor <strong>.pbframe</strong> buat pindah perangkat atau kirim manual ke pasangan.</p>
+          <p class="hint">Sisi A (kiri) = pembuat room · sisi B (kanan) = pasangan. Jumlah kotak menentukan jumlah pose sesi (mis. A1–B2 = 2 pose · maks 8 pose per sisi). Frame tersimpan cuma di browser ini — ekspor <strong>.pbframe</strong> buat pindah perangkat atau kirim manual ke pasangan.</p>
         </div>
       </div>
     </div>

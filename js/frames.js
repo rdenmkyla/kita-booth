@@ -3,10 +3,14 @@
  * Semua frame (bawaan maupun custom) pakai skema yang sama:
  *   { id, name, kind, width, height, radius, slots[], drawBg? / bgBlob? , dateStyle? }
  *
- * slots = 8 kotak foto (4 pose x 2 orang):
+ * slots = kotak foto fleksibel (1..16 kotak, maks 8 pose per sisi):
  *   who: 'a' = pembuat room (kolom kiri), 'b' = pasangan (kolom kanan)
- *   pose: 0..3
+ *   pose: 0..(MAX_POSES-1), tiap sisi dinomori rapat 0,1,2,... (A1, A2, ... / B1, B2, ...)
  *   x, y, w, h = koordinat ternormalisasi (0..1) terhadap ukuran strip.
+ *
+ * Frame bawaan tetap 8 kotak (4 pose x 2 orang). Frame custom boleh punya
+ * jumlah kotak berapa aja (dihapus/ditambah di editor); sesi foto mengikuti
+ * jumlah pose frame yang aktif.
  *
  * Strip: 1080 x 2700 px (rasio 2:5), foto 3:4 (462 x 616 px).
  */
@@ -22,6 +26,8 @@
   const ROW_Y = [96, 732, 1368, 2004];
   const SLOT_W = 462;
   const SLOT_H = 616;
+  const MAX_POSES = 8;
+  const MAX_SLOTS = MAX_POSES * 2;
 
   function defaultSlots() {
     const slots = [];
@@ -48,14 +54,36 @@
     return (slot.who === 'a' ? 'A' : 'B') + n;
   }
 
+  // Nomori ulang pose tiap sisi jadi rapat 0..n-1 (mis. setelah kotak dihapus).
+  function compactPoses(slots) {
+    const maps = { a: new Map(), b: new Map() };
+    for (const who of ['a', 'b']) {
+      const poses = [...new Set(slots.filter((s) => s.who === who).map((s) => s.pose))].sort((a, b) => a - b);
+      poses.forEach((p, i) => maps[who].set(p, i));
+    }
+    return slots.map((s) => Object.assign({}, s, { pose: maps[s.who].get(s.pose) }));
+  }
+
+  function poseCount(frame) {
+    if (!frame || !Array.isArray(frame.slots)) return 0;
+    let max = -1;
+    for (const s of frame.slots) {
+      const p = parseInt(s && s.pose, 10);
+      if (Number.isInteger(p) && p > max) max = p;
+    }
+    return max + 1;
+  }
+
   function normalizeSlots(raw) {
-    if (!Array.isArray(raw) || raw.length !== 8) throw new Error('Slot frame harus 8 kotak');
+    if (!Array.isArray(raw) || raw.length < 1) throw new Error('Slot frame harus minimal 1 kotak foto');
+    if (raw.length > MAX_SLOTS) throw new Error(`Slot frame maksimal ${MAX_SLOTS} kotak`);
     const used = new Set();
-    return raw.map((s) => {
+    const out = raw.map((s) => {
+      if (!s || typeof s !== 'object') throw new Error('Slot frame tidak valid');
       const who = s.who === 'b' ? 'b' : 'a';
-      const pose = Math.max(0, Math.min(3, parseInt(s.pose, 10)));
-      if (Number.isNaN(pose)) throw new Error('Pose slot tidak valid');
-      const key = who + pose;
+      const pose = parseInt(s.pose, 10);
+      if (!Number.isInteger(pose) || pose < 0 || pose >= MAX_POSES) throw new Error('Pose slot tidak valid');
+      const key = who + ':' + pose;
       if (used.has(key)) throw new Error('Ada slot dobel');
       used.add(key);
       const x = Number(s.x), y = Number(s.y), w = Number(s.w), h = Number(s.h);
@@ -63,6 +91,7 @@
       const ww = U.clamp(w, 0.04, 1), hh = U.clamp(h, 0.03, 1);
       return { who, pose, x: U.clamp(x, 0, 1 - ww), y: U.clamp(y, 0, 1 - hh), w: ww, h: hh };
     });
+    return compactPoses(out);
   }
 
   /* ============================================================
@@ -631,6 +660,10 @@
     defaultSlots,
     labelForSlot,
     normalizeSlots,
+    compactPoses,
+    poseCount,
+    MAX_POSES,
+    MAX_SLOTS,
     STRIP_W,
     STRIP_H,
     COL_X,

@@ -758,6 +758,7 @@ body.modal-open { overflow: hidden; }
 }
 #editor-canvas:active { cursor: grabbing; }
 .editor-canvas-wrap .hint { max-width: 320px; }
+#editor-slot-info { margin: 0; font-weight: 700; color: #8a5a6e; }
 
 .editor-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .editor-block {

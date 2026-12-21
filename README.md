@@ -8,7 +8,7 @@ Photobooth online **100% gratis** buat kalian berdua yang lagi LDR. Berdua beda 
 - **Foto nggak disimpan di server mana pun.** Foto dan frame cuma "lewat" sebentar, langsung hilang setelah sesi/room ditutup.
 - **Tanpa desain berhak cipta.** Semua 4 frame bawaan digambar sendiri pakai Canvas.
 
-> **Status:** sudah dites end-to-end di Chrome untuk **Mode Solo**, **Mode lokal (2 tab)**, **Mode online lewat proyek Supabase sungguhan** (bikin room, gabung, sinkron frame & tanggal dua arah, sesi 4 pose, unduh PNG 1080×2700, kirim frame custom 7 potongan, pasangan keluar lalu gabung lagi), editor **Frame Custom**, dan tampilan mobile. Panduan hosting tersedia untuk **Netlify (Drop)** maupun **GitHub Pages**.
+> **Status:** sudah dites end-to-end di Chrome untuk **Mode Solo**, **Mode lokal (2 tab)**, **Mode online lewat proyek Supabase sungguhan** (bikin room, gabung, sinkron frame & tanggal dua arah, sesi pose, unduh PNG 1080×2700, kirim frame custom 7 potongan, pasangan keluar lalu gabung lagi), editor **Frame Custom** (termasuk hapus/tambah kotak foto dan sesi yang ikut menyesuaikan jumlah pose), dan tampilan mobile. Panduan hosting tersedia untuk **Netlify (Drop)** maupun **GitHub Pages**.
 
 **Link:**
 - 🌐 Situs online: <https://kita-booth.netlify.app>
@@ -37,12 +37,12 @@ Photobooth online **100% gratis** buat kalian berdua yang lagi LDR. Berdua beda 
 | Fitur | Keterangan |
 | --- | --- |
 | Mode online (2 perangkat) | Pembuat room dapat kode 8 karakter (contoh `ABCD-2345`), pasangan tinggal gabung pakai kode itu. |
-| 4 pose serentak | Hitung mundur 3-2-1 jalan bareng di dua perangkat; masing-masing motret 4 pose. |
+| Pose serentak | Hitung mundur 3-2-1 jalan bareng di dua perangkat; frame bawaan 4 pose, frame custom ikut jumlah kotak/pose yang kamu atur (1–8 pose per sisi). |
 | Strip 1080×2700 | Kolom kiri = pembuat room, kolom kanan = pasangan. Hasil akhir diunduh PNG resolusi penuh. |
 | 4 frame bawaan | Strawberry Milk, Coquette Bow, Y2K Chrome, Korean Clean 4-Cut. Semua digambar orisinal dengan Canvas. |
 | Stempel tanggal otomatis | Bisa dimatikan; pilihan tanggal & frame ikut tersinkron ke pasangan. |
-| Frame custom | Upload gambar sendiri (PNG/JPG/WebP maks 5 MB), atur posisi 8 slot foto, simpan di browser, otomatis dikirim ke pasangan saat room online. |
-| Editor slot lengkap | Drag buat mindahin kotak, tarik sudut kanan-bawah buat resize, unduh template PNG 1080×2700 buat didesain di Canva/Figma, ekspor/impor `.pbframe`. |
+| Frame custom | Upload gambar sendiri (PNG/JPG/WebP maks 5 MB), atur posisi kotak foto sesuka hati — **kotak bisa dihapus/ditambah** (1–16 kotak, maks 8 pose per sisi) jadi jumlah foto fleksibel, simpan di browser, otomatis dikirim ke pasangan saat room online. |
+| Editor slot lengkap | Drag buat mindahin kotak, tarik sudut kanan-bawah buat resize, pilih kotak lalu **Delete** / tombol **Hapus kotak terpilih** buat membuangnya, **＋ Tambah kotak** buat nambah pose, unduh template PNG 1080×2700 buat didesain di Canva/Figma, ekspor/impor `.pbframe`. |
 | Mode Solo | Buat tes cepat atau kalau mau foto sendiri (kolom A terisi, kolom B placeholder). |
 | Mode lokal | Tanpa Supabase: `Buat Room` / `Gabung` jalan lewat `BroadcastChannel` — cuma buat 2 tab di browser yang sama. |
 | Kamera | Mirror on/off, ganti kamera depan/belakang (kalau perangkat mendukung), fallback pesan ramah kalau kamera diblokir (termasuk browser dalam aplikasi seperti Instagram/TikTok). |
@@ -156,7 +156,7 @@ Bagikan alamat itu ke pasangan (boleh pakai nama repo lain, alamatnya ikut menye
 
 - Buka halaman → isi nama panggilan → **Buat Room** → bagikan kode (tombol **Salin**).
 - Pasangan buka alamat yang sama → isi nama → tempel kode → **Gabung**.
-- Kamu (pembuat room) yang menekan **Mulai 4 Pose**. Hitung mundur dan pengambilan foto jalan di dua perangkat.
+- Kamu (pembuat room) yang menekan **Mulai 4 Pose** (atau **Mulai N Pose** kalau frame custom-mu punya N pose). Hitung mundur dan pengambilan foto jalan di dua perangkat.
 
 ---
 
@@ -219,7 +219,7 @@ Catatan:
 2. **Pembuat room** (boleh siapa saja): isi nama → **Buat Room** → salin kode 8 karakter → kirim ke pasangan.
 3. **Pasangan**: isi nama → tempel kode di kolom `KODE ROOM` → **Gabung**. Kalau muncul "Pembuat room terputus", cek kodenya atau pastikan pembuat room masih membuka room-nya.
 4. Begitu badge di kamera hijau (*Terhubung · Nama*), kalian bisa saling ganti frame dan toggle tanggal — pilihan di satu sisi langsung diikuti sisi lain.
-5. **Pembuat room** menekan **Mulai 4 Pose**. Di layar kalian berdua muncul hitungan mundur 3-2-1, lalu otomatis jepret pose 1, jeda sebentar, lanjut pose 2–4.
+5. **Pembuat room** menekan **Mulai 4 Pose** (frame bawaan) atau **Mulai N Pose** (frame custom). Di layar kalian berdua muncul hitungan mundur 3-2-1, lalu otomatis jepret pose 1, jeda sebentar, lanjut pose berikutnya sampai semua kotak foto frame terisi.
 6. Setelah selesai: cek strip di panel **Hasil Strip** lalu tekan **Unduh PNG**. Nama file: `kita-booth-TANGGAL-nama-kode.png`.
 
 ### Mode Solo
@@ -238,7 +238,7 @@ Kalau `js/config.js` belum diisi (atau ada `?local=1`), tombol **Buat Room** dan
 
 - Pembuat room bisa menekan **Batalkan** saat sesi berjalan (pasangan ikut dibatalkan).
 - Kalau pasangan keluar di tengah sesi, strip yang sudah terkumpul tetap bisa diunduh; slot yang belum terisi ditandai placeholder.
-- Setelah selesai, tombol berubah jadi **Ulangi 4 Pose** buat sesi baru.
+- Setelah selesai, tombol berubah jadi **Ulangi 4 Pose** (atau **Ulangi N Pose** sesuai frame custom yang aktif) buat sesi baru.
 
 ---
 
@@ -247,11 +247,14 @@ Kalau `js/config.js` belum diisi (atau ada `?local=1`), tombol **Buat Room** dan
 Tombol **+ Frame Custom** di room (atau **🎨 Bikin / kelola frame custom** di lobby) membuka editor. Semua frame tersimpan **hanya di browser kamu** (IndexedDB), bukan di server.
 
 1. **Upload gambar frame** — PNG/JPG/WebP, maksimal 5 MB, disarankan rasio 2:5 (mis. 1080×2700). Gambar otomatis dipotong cover ke 1080×2700 dan dikompres ke WebP (fallback PNG kalau browser nggak bisa bikin WebP) biar ringan dikirim.
-2. Atur **8 slot foto**: `A1–A4` = kolom kiri untuk pembuat room, `B1–B4` = kolom kanan untuk pasangan.
+2. Atur kotak fotonya — default-nya 8 kotak: `A1–A4` = kolom kiri untuk pembuat room, `B1–B4` = kolom kanan untuk pasangan.
    - **Tarik kotaknya** buat mindahin posisi.
    - **Tarik sudut kanan-bawah kotak yang dipilih** buat ngubah ukuran.
-   - Tombol **Reset posisi slot** balik ke layout bawaan.
-   - Bingung naruh kotak di mana? Klik **Unduh template PNG (1080×2700)** — itu gambar panduan berisi kotak-kotak slot; desain di Canva/Figma di atasnya, ekspor PNG, lalu upload lagi ke sini.
+   - **Klik kotak** buat memilih, lalu tekan tombol **Delete/Backspace** di keyboard atau tombol **Hapus kotak terpilih** buat membuang kotak itu. Jumlah pose ikut menyesuaikan: mis. buang `A3, A4, B3, B4` → frame jadi 4 kotak = **2 pose**, jadi sesi cuma motret 2 pose. Minimal harus tersisa 1 kotak.
+   - **＋ Tambah kotak** buat nambah pose baru (otomatis ditaruh di sisi yang dipilih atau sisi yang kotaknya lebih sedikit). Maksimal 8 pose per sisi (16 kotak). Nomor pose tiap sisi selalu dirapikan otomatis (`A1, A2, ...` / `B1, B2, ...`).
+   - Info di bawah kanvas nunjukin jumlah kotak, jumlah pose, dan kotak yang lagi dipilih (mis. `4 kotak foto · 2 pose (A: 2 · B: 2) · dipilih A2`).
+   - Tombol **Reset posisi slot** balik ke layout 8 kotak bawaan.
+   - Bingung naruh kotak di mana? Klik **Unduh template PNG (1080×2700)** — itu gambar panduan berisi 8 kotak slot; desain di Canva/Figma di atasnya, ekspor PNG, lalu upload lagi ke sini (kotak di editor tetap bisa kamu hapus/tambah setelahnya).
 3. Isi **Nama frame** → **Simpan & Pakai**. Frame langsung aktif dan (kalau sedang di room online dan pasangan sudah masuk) otomatis dikirim ke pasangan sebagai badge *"dari pasangan"*.
 4. Di daftar **Frame tersimpan**: **Edit** (atau klik nama frame) buat memuat ulang ke editor, **Ekspor** (`.pbframe`), **Hapus**. Kalau editor dibuka dari dalam room, ada juga tombol **Pakai** buat langsung memakainya (dan mengirimnya ke pasangan). Kalau dibuka dari lobby, frame yang baru disimpan otomatis jadi pilihan saat kamu masuk room.
 5. **Impor `.pbframe`** buat mindahin frame ke perangkat lain atau kiriman manual dari pasangan. Frame hasil impor otomatis tersimpan di browser kamu.
@@ -276,8 +279,8 @@ photobooth/
 │   ├── strip.js                # penyusun strip 1080×2700 (frame + foto + tanggal)
 │   ├── camera.js               # akses kamera, mirror, kompresi JPEG
 │   ├── room.js                 # transport room: Supabase Realtime / BroadcastChannel
-│   ├── frame-editor.js         # editor frame custom (upload, drag, template, impor/ekspor)
-│   └── main.js                 # alur utama: lobby → room → sesi 4 pose → unduh
+│   ├── frame-editor.js         # editor frame custom (upload, drag, tambah/hapus kotak, template, impor/ekspor)
+│   └── main.js                 # alur utama: lobby → room → sesi pose (sesuai frame) → unduh
 ├── vendor/
 │   └── supabase.js             # supabase-js (disimpan lokal biar nggak tergantung CDN)
 ├── .github/workflows/keepalive.yml  # ping Supabase tiap 3 hari (opsional)

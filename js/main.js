@@ -1,6 +1,6 @@
 /*
  * kita·booth — alur utama:
- * lobby -> room/solo -> pilih frame -> 4 pose (countdown sinkron) -> strip -> unduh PNG
+ * lobby -> room/solo -> pilih frame -> pose (countdown sinkron, jumlah ikut frame) -> strip -> unduh PNG
  */
 (function () {
   'use strict';
@@ -9,8 +9,8 @@
   const U = PB.Util;
   const $ = (id) => document.getElementById(id);
   const sleep = U.sleep;
-  const POSES = 4;
-  const emptyShots = () => ({ a: [null, null, null, null], b: [null, null, null, null] });
+  const MAX_POSES = PB.Frames.MAX_POSES || 8;
+  const emptyShots = () => ({ a: new Array(MAX_POSES).fill(null), b: new Array(MAX_POSES).fill(null) });
 
   const state = {
     view: 'lobby',
@@ -35,6 +35,7 @@
     cancelFlag: false,
     poseIndex: -1,
     poseRunning: null,
+    sessionPoses: 0,
     shots: emptyShots(),
     customFrames: [],
     runtimeFrames: new Map(),
@@ -57,6 +58,11 @@
   const frameKey = (f) => (f ? (f.kind || 'custom') + ':' + f.id : '');
   const hasAnyPhoto = () => [...state.shots.a, ...state.shots.b].some(Boolean);
   const mySide = () => state.side;
+  const currentPoseCount = () => {
+    const n = PB.Frames.poseCount(state.activeFrame);
+    return Math.max(1, Math.min(MAX_POSES, n || 1));
+  };
+  const runningPoseTotal = () => (state.sessionPoses >= 1 && state.sessionPoses <= MAX_POSES ? state.sessionPoses : currentPoseCount());
 
   function localModeActive() {
     return !PB.isConfigReady() || state.forceLocal;
@@ -234,6 +240,7 @@
     state.cancelFlag = false;
     state.poseIndex = -1;
     state.poseRunning = null;
+    state.sessionPoses = 0;
     state.shots = emptyShots();
     state.runtimeFrames.clear();
     state.incomingTransfers.clear();
@@ -310,6 +317,7 @@
     }
     state.sessionId = null;
     state.poseRunning = null;
+    state.sessionPoses = 0;
     state.phase = 'idle';
     clearTimeout(state.syncTimer);
     state.syncTimer = null;
@@ -426,8 +434,9 @@
     if (!el) return;
     let txt;
     if (state.phase === 'running') {
-      const n = state.poseIndex >= 0 && state.poseIndex < POSES ? state.poseIndex + 1 : '…';
-      txt = `Pose ${n}/4 — ikuti hitungan mundur, jangan lupa senyum 😊`;
+      const total = runningPoseTotal();
+      const n = state.poseIndex >= 0 && state.poseIndex < total ? state.poseIndex + 1 : '…';
+      txt = `Pose ${n}/${total} — ikuti hitungan mundur, jangan lupa senyum 😊`;
     } else if (state.phase === 'done') {
       txt = hasAnyPhoto()
         ? 'Selesai! Unduh stripnya, atau ulangi kalau mau lebih lucu.'
@@ -436,7 +445,7 @@
       txt = 'Mode solo: fotomu masuk kolom A. Ajak pasangan buat isi kolom B bareng.';
     } else if (state.role === 'host') {
       txt = state.partner
-        ? `Siap! Tekan "Mulai 4 Pose" — kamu & ${state.partner.name} bakal hitung mundur bareng.`
+        ? `Siap! Tekan "Mulai ${currentPoseCount()} Pose" — kamu & ${state.partner.name} bakal hitung mundur bareng.`
         : 'Bagikan kode room ke pasangan. Sesi bisa dimulai setelah dia masuk.';
     } else {
       txt = state.partner
@@ -457,7 +466,8 @@
     const wrap = $('pose-dots');
     if (!wrap) return;
     wrap.innerHTML = '';
-    for (let i = 0; i < POSES; i++) {
+    const total = state.phase === 'running' ? runningPoseTotal() : currentPoseCount();
+    for (let i = 0; i < total; i++) {
       const d = document.createElement('span');
       d.className = 'dot';
       const done = poseBothDone(i) || (state.role !== 'guest' && state.phase === 'done' && state.poseIndex > i);
@@ -491,7 +501,8 @@
       startBtn.textContent = 'Kamera belum siap';
     } else {
       startBtn.disabled = false;
-      startBtn.textContent = state.phase === 'done' ? 'Ulangi 4 Pose' : 'Mulai 4 Pose';
+      const total = currentPoseCount();
+      startBtn.textContent = state.phase === 'done' ? `Ulangi ${total} Pose` : `Mulai ${total} Pose`;
     }
 
     if (dlBtn) dlBtn.disabled = running || !hasAnyPhoto();
@@ -596,14 +607,23 @@
     if (!frame) return;
     state.activeFrame = frame;
     renderFramePicker();
-    renderStripPreview();
+    updateDots();
+    updateStageHint();
     updateControls();
+    renderStripPreview();
   }
 
   async function chooseFrame(frame, { broadcast = true } = {}) {
     if (!frame) return;
+    if (state.phase === 'running') {
+      U.toast('Sesi lagi jalan — tunggu selesai atau batalkan dulu ya.', 'info', 2400);
+      return;
+    }
     state.activeFrame = frame;
     renderFramePicker();
+    updateDots();
+    updateStageHint();
+    updateControls();
     await renderStripPreview();
 
     if (!broadcast || state.mode !== 'room' || !state.room || !state.partner) return;
@@ -625,7 +645,11 @@
     let frames = [];
     try {
       const rows = await PB.FrameStore.getAll();
-      frames = rows.map((r) => Object.assign({}, r, { kind: 'custom' }));
+      frames = rows.map((r) => {
+        let slots;
+        try { slots = PB.Frames.normalizeSlots(r.slots); } catch (e) { slots = PB.Frames.defaultSlots(); }
+        return Object.assign({}, r, { kind: 'custom', slots });
+      });
     } catch (e) {
       console.warn('[kita-booth] gagal memuat frame custom:', e);
       frames = [];
@@ -649,11 +673,16 @@
           }).catch(() => {});
         }
         setFrameStatus('');
+        updateDots();
+        updateStageHint();
         renderStripPreview();
       }
     }
 
-    if (state.view === 'room') renderFramePicker();
+    if (state.view === 'room') {
+      renderFramePicker();
+      updateControls();
+    }
   }
 
   async function onFrameSaved(frame) {
@@ -851,7 +880,7 @@
   }
 
   /* ============================================================
-   *  Sesi foto (4 pose, countdown sinkron)
+   *  Sesi foto (jumlah pose ikut frame aktif; frame bawaan 4 pose)
    * ============================================================ */
   function waitPhotoAck(key, ms) {
     return new Promise((resolve) => {
@@ -968,7 +997,8 @@
   }
 
   async function hostLoop(sid) {
-    for (let pose = 0; pose < POSES; pose++) {
+    const total = runningPoseTotal();
+    for (let pose = 0; pose < total; pose++) {
       if (state.cancelFlag || state.sessionId !== sid) return;
       await sleep(700);
       if (state.cancelFlag || state.sessionId !== sid) return;
@@ -981,7 +1011,7 @@
       const partnerOnline = state.mode === 'room' && !!state.partner;
       const needsB = partnerOnline && state.role === 'host';
       if (state.mode === 'room' && partnerOnline) {
-        await state.room.send({ type: 'pose', sessionId: sid, pose });
+        await state.room.send({ type: 'pose', sessionId: sid, pose, total });
       }
       launchPose(sid, pose);
 
@@ -1017,6 +1047,7 @@
     state.phase = 'running';
     state.poseIndex = -1;
     state.poseRunning = null;
+    state.sessionPoses = currentPoseCount();
     state.photoAckWaiters.clear();
     state.shots = emptyShots();
     $('countdown').classList.add('hidden');
@@ -1029,7 +1060,7 @@
 
     const sid = state.sessionId;
     if (state.mode === 'room') {
-      await state.room.send({ type: 'session-start', sessionId: sid });
+      await state.room.send({ type: 'session-start', sessionId: sid, total: state.sessionPoses });
     }
     hostLoop(sid).catch((err) => {
       console.error('[kita-booth] hostLoop:', err);
@@ -1046,6 +1077,7 @@
     state.sessionId = null;
     state.poseIndex = -1;
     state.poseRunning = null;
+    state.sessionPoses = 0;
     const cd = $('countdown');
     if (cd) cd.classList.add('hidden');
     if (state.mode === 'room' && state.room) {
@@ -1075,9 +1107,9 @@
       return;
     }
     if (state.mode === 'room') {
-      const missing = state.shots.a.some(Boolean) && state.shots.b.some((x) => !x);
-      const missingA = state.shots.b.some(Boolean) && state.shots.a.some((x) => !x);
-      if (missing || missingA) {
+      const slots = state.activeFrame && Array.isArray(state.activeFrame.slots) ? state.activeFrame.slots : [];
+      const anyMissing = slots.some((s) => !state.shots[s.who] || !state.shots[s.who][s.pose]);
+      if (anyMissing) {
         U.toast('Sesi selesai! Ada foto yang belum masuk — slotnya ditandai di strip.', 'info', 4600);
         return;
       }
@@ -1116,6 +1148,8 @@
     state.phase = 'running';
     state.poseIndex = -1;
     state.poseRunning = null;
+    const total = Number(msg.total);
+    state.sessionPoses = Number.isInteger(total) && total >= 1 && total <= MAX_POSES ? total : currentPoseCount();
     state.photoAckWaiters.clear();
     state.shots = emptyShots();
     PB.Strip.clearPhotoCache();
@@ -1131,7 +1165,8 @@
   async function onPose(msg) {
     if (state.role !== 'guest') return;
     const pose = Number(msg.pose);
-    if (!Number.isInteger(pose) || pose < 0 || pose >= POSES) return;
+    if (!Number.isInteger(pose) || pose < 0 || pose >= MAX_POSES) return;
+    const total = Number(msg.total);
     if (msg.sessionId !== state.sessionId) {
       // session-start mungkin kelewat -> mulai dari sini
       state.sessionId = msg.sessionId;
@@ -1139,10 +1174,13 @@
       state.phase = 'running';
       state.poseIndex = -1;
       state.poseRunning = null;
+      state.sessionPoses = Number.isInteger(total) && total >= 1 && total <= MAX_POSES ? total : currentPoseCount();
       state.photoAckWaiters.clear();
       state.shots = emptyShots();
       PB.Strip.clearPhotoCache();
       renderStripPreview();
+    } else if (Number.isInteger(total) && total >= 1 && total <= MAX_POSES) {
+      state.sessionPoses = total;
     }
     if (state.phase !== 'running') {
       state.phase = 'running';
@@ -1158,7 +1196,7 @@
   function onPhoto(msg) {
     if (msg.sessionId !== state.sessionId) return;
     const side = msg.side, pose = Number(msg.pose);
-    if ((side !== 'a' && side !== 'b') || !Number.isInteger(pose) || pose < 0 || pose >= POSES) return;
+    if ((side !== 'a' && side !== 'b') || !Number.isInteger(pose) || pose < 0 || pose >= MAX_POSES) return;
     if (typeof msg.data !== 'string' || !msg.data.startsWith('data:image/')) return;
 
     // selalu ack (biar pengirim berhenti retry)
@@ -1179,6 +1217,7 @@
     state.sessionId = null;
     state.poseIndex = -1;
     state.poseRunning = null;
+    state.sessionPoses = 0;
     const cd = $('countdown');
     if (cd) cd.classList.add('hidden');
     updateDots();
