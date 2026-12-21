@@ -1,0 +1,641 @@
+/*
+ * Definisi frame kita·booth.
+ * Semua frame (bawaan maupun custom) pakai skema yang sama:
+ *   { id, name, kind, width, height, radius, slots[], drawBg? / bgBlob? , dateStyle? }
+ *
+ * slots = 8 kotak foto (4 pose x 2 orang):
+ *   who: 'a' = pembuat room (kolom kiri), 'b' = pasangan (kolom kanan)
+ *   pose: 0..3
+ *   x, y, w, h = koordinat ternormalisasi (0..1) terhadap ukuran strip.
+ *
+ * Strip: 1080 x 2700 px (rasio 2:5), foto 3:4 (462 x 616 px).
+ */
+(function () {
+  'use strict';
+
+  const PB = (window.PB = window.PB || {});
+  const U = PB.Util;
+
+  const STRIP_W = 1080;
+  const STRIP_H = 2700;
+  const COL_X = [68, 550];
+  const ROW_Y = [96, 732, 1368, 2004];
+  const SLOT_W = 462;
+  const SLOT_H = 616;
+
+  function defaultSlots() {
+    const slots = [];
+    for (let pose = 0; pose < 4; pose++) {
+      slots.push({
+        who: 'a', pose,
+        x: COL_X[0] / STRIP_W, y: ROW_Y[pose] / STRIP_H,
+        w: SLOT_W / STRIP_W, h: SLOT_H / STRIP_H
+      });
+    }
+    for (let pose = 0; pose < 4; pose++) {
+      slots.push({
+        who: 'b', pose,
+        x: COL_X[1] / STRIP_W, y: ROW_Y[pose] / STRIP_H,
+        w: SLOT_W / STRIP_W, h: SLOT_H / STRIP_H
+      });
+    }
+    return slots;
+  }
+
+  function labelForSlot(slot) {
+    if (!slot || (slot.who !== 'a' && slot.who !== 'b')) return '?';
+    const n = Number.isInteger(slot.pose) ? slot.pose + 1 : '?';
+    return (slot.who === 'a' ? 'A' : 'B') + n;
+  }
+
+  function normalizeSlots(raw) {
+    if (!Array.isArray(raw) || raw.length !== 8) throw new Error('Slot frame harus 8 kotak');
+    const used = new Set();
+    return raw.map((s) => {
+      const who = s.who === 'b' ? 'b' : 'a';
+      const pose = Math.max(0, Math.min(3, parseInt(s.pose, 10)));
+      if (Number.isNaN(pose)) throw new Error('Pose slot tidak valid');
+      const key = who + pose;
+      if (used.has(key)) throw new Error('Ada slot dobel');
+      used.add(key);
+      const x = Number(s.x), y = Number(s.y), w = Number(s.w), h = Number(s.h);
+      if (![x, y, w, h].every(Number.isFinite)) throw new Error('Koordinat slot tidak valid');
+      const ww = U.clamp(w, 0.04, 1), hh = U.clamp(h, 0.03, 1);
+      return { who, pose, x: U.clamp(x, 0, 1 - ww), y: U.clamp(y, 0, 1 - hh), w: ww, h: hh };
+    });
+  }
+
+  /* ============================================================
+   *  Helper gambar (semua dalam koordinat design 1080 x 2700)
+   * ============================================================ */
+
+  function withDesign(ctx, W, H, fn) {
+    ctx.save();
+    ctx.scale(W / STRIP_W, H / STRIP_H);
+    fn(ctx);
+    ctx.restore();
+  }
+
+  function roundRect(c, x, y, w, h, r) { U.roundRect(c, x, y, w, h, r); }
+
+  function drawHeartFill(c, cx, cy, size, fill, rot = 0, stroke = null, lw = 0) {
+    c.save();
+    c.translate(cx, cy);
+    if (rot) c.rotate(rot);
+    U.heartPath(c, 0, 0, size);
+    c.fillStyle = fill;
+    c.fill();
+    if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw; c.lineJoin = 'round'; c.stroke(); }
+    c.restore();
+  }
+
+  function drawSparkle(c, cx, cy, r, fill, stroke = null, lw = 0) {
+    c.save();
+    U.sparklePath(c, cx, cy, r);
+    c.fillStyle = fill;
+    c.fill();
+    if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw; c.lineJoin = 'round'; c.stroke(); }
+    c.restore();
+  }
+
+  function drawBow(c, cx, cy, s, fill, stroke, rot = 0) {
+    c.save();
+    c.translate(cx, cy);
+    if (rot) c.rotate(rot);
+    c.lineJoin = 'round';
+    c.lineCap = 'round';
+    c.lineWidth = Math.max(2.5, s * 0.065);
+    c.strokeStyle = stroke || fill;
+    c.fillStyle = fill;
+    // tails
+    for (const dir of [-1, 1]) {
+      c.beginPath();
+      c.moveTo(dir * s * 0.05, s * 0.06);
+      c.quadraticCurveTo(dir * s * 0.28, s * 0.45, dir * s * 0.44, s * 0.86);
+      c.lineTo(dir * s * 0.22, s * 0.76);
+      c.lineTo(dir * s * 0.1, s * 0.98);
+      c.quadraticCurveTo(dir * s * 0.02, s * 0.52, dir * s * 0.02, s * 0.1);
+      c.closePath();
+      c.fill();
+      c.stroke();
+    }
+    // loops
+    for (const dir of [-1, 1]) {
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.bezierCurveTo(dir * s * 0.42, -s * 0.62, dir * s * 1.08, -s * 0.6, dir * s * 0.96, -s * 0.02);
+      c.bezierCurveTo(dir * s * 1.05, s * 0.45, dir * s * 0.42, s * 0.42, 0, s * 0.06);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.beginPath();
+      c.moveTo(dir * s * 0.16, s * 0.02);
+      c.quadraticCurveTo(dir * s * 0.5, -s * 0.16, dir * s * 0.74, -s * 0.08);
+      c.stroke();
+    }
+    // knot
+    c.beginPath();
+    c.ellipse(0, s * 0.03, s * 0.17, s * 0.24, 0, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+    c.restore();
+  }
+
+  function drawStrawberry(c, cx, cy, s, rot = 0) {
+    c.save();
+    c.translate(cx, cy);
+    c.rotate(rot);
+    // body
+    U.heartPath(c, 0, s * 0.28, s * 2.05);
+    c.fillStyle = '#f45b7a';
+    c.fill();
+    c.strokeStyle = '#d94364';
+    c.lineWidth = Math.max(2, s * 0.07);
+    c.lineJoin = 'round';
+    c.stroke();
+    // seeds
+    c.fillStyle = '#ffe3a3';
+    const seeds = [[-0.34, 0.06], [0.34, 0.06], [0, 0.2], [-0.2, 0.42], [0.2, 0.42], [0, 0.62]];
+    for (const [sx, sy] of seeds) {
+      c.beginPath();
+      c.ellipse(sx * s, sy * s, s * 0.045, s * 0.075, 0, 0, Math.PI * 2);
+      c.fill();
+    }
+    // leaves
+    c.fillStyle = '#57b98a';
+    c.strokeStyle = '#3e9a70';
+    c.lineWidth = Math.max(1.5, s * 0.05);
+    for (let i = 0; i < 5; i++) {
+      const a = -Math.PI / 2 + (i - 2) * 0.62;
+      c.save();
+      c.translate(0, -s * 0.46);
+      c.rotate(a + Math.PI / 2);
+      c.beginPath();
+      c.moveTo(0, 0);
+      c.quadraticCurveTo(s * 0.2, -s * 0.28, 0, -s * 0.52);
+      c.quadraticCurveTo(-s * 0.2, -s * 0.28, 0, 0);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.restore();
+    }
+    c.restore();
+  }
+
+  function pearl(c, cx, cy, r, stroke = '#e0c2bd') {
+    c.save();
+    c.beginPath();
+    c.arc(cx, cy, r, 0, Math.PI * 2);
+    c.fillStyle = '#fffdf8';
+    c.fill();
+    c.strokeStyle = stroke;
+    c.lineWidth = Math.max(2, r * 0.28);
+    c.stroke();
+    c.beginPath();
+    c.arc(cx - r * 0.3, cy - r * 0.32, r * 0.24, 0, Math.PI * 2);
+    c.fillStyle = '#ffffff';
+    c.fill();
+    c.restore();
+  }
+
+  function chromeHeart(c, cx, cy, s, rot = 0, lw = 4) {
+    c.save();
+    c.translate(cx, cy);
+    c.rotate(rot);
+    const g = c.createLinearGradient(0, -s, 0, s);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.34, '#bcd0ff');
+    g.addColorStop(0.54, '#ffffff');
+    g.addColorStop(0.8, '#8fa6ea');
+    g.addColorStop(1, '#eaf1ff');
+    U.heartPath(c, 0, 0, s);
+    c.fillStyle = g;
+    c.fill();
+    c.strokeStyle = '#34386e';
+    c.lineWidth = lw;
+    c.lineJoin = 'round';
+    c.stroke();
+    c.beginPath();
+    c.ellipse(-s * 0.2, -s * 0.2, s * 0.13, s * 0.07, -0.6, 0, Math.PI * 2);
+    c.fillStyle = 'rgba(255,255,255,0.92)';
+    c.fill();
+    c.restore();
+  }
+
+  function mats(c, o = {}) {
+    const pad = o.pad ?? 10;
+    const radius = o.radius ?? 34;
+    const fill = o.fill ?? '#ffffff';
+    for (const y of ROW_Y) {
+      for (const x of COL_X) {
+        const mx = x - pad, my = y - pad, mw = SLOT_W + pad * 2, mh = SLOT_H + pad * 2;
+        if (o.hardShadow) {
+          c.fillStyle = o.hardShadow;
+          roundRect(c, mx + (o.offsetX ?? 8), my + (o.offsetY ?? 8), mw, mh, radius);
+          c.fill();
+        }
+        if (o.shadow) {
+          c.save();
+          c.shadowColor = o.shadow;
+          c.shadowBlur = o.shadowBlur ?? 24;
+          c.shadowOffsetY = o.shadowY ?? 10;
+          c.fillStyle = fill;
+          roundRect(c, mx, my, mw, mh, radius);
+          c.fill();
+          c.restore();
+        }
+        c.fillStyle = fill;
+        roundRect(c, mx, my, mw, mh, radius);
+        c.fill();
+        if (o.stroke) {
+          c.save();
+          c.strokeStyle = o.stroke;
+          c.lineWidth = o.lineWidth ?? 3;
+          roundRect(c, mx + 1.5, my + 1.5, mw - 3, mh - 3, Math.max(0, radius - 1.5));
+          c.stroke();
+          c.restore();
+        }
+      }
+    }
+  }
+
+  function washi(c, cx, cy, w, h, rot, color) {
+    c.save();
+    c.translate(cx, cy);
+    c.rotate(rot);
+    c.globalAlpha = 0.9;
+    c.fillStyle = color;
+    c.fillRect(-w / 2, -h / 2, w, h);
+    c.globalAlpha = 0.32;
+    c.fillStyle = '#ffffff';
+    for (let x = -w / 2 + 8; x < w / 2; x += 18) c.fillRect(x, -h / 2, 6, h);
+    c.globalAlpha = 0.55;
+    c.strokeStyle = 'rgba(255,255,255,0.85)';
+    c.lineWidth = 2;
+    c.strokeRect(-w / 2 + 1, -h / 2 + 1, w - 2, h - 2);
+    c.restore();
+  }
+
+  /* ============================================================
+   *  1. Strawberry Milk Doodle
+   * ============================================================ */
+  function drawStrawberryBg(ctx, W, H) {
+    withDesign(ctx, W, H, (c) => {
+      c.fillStyle = '#ffe6ef';
+      c.fillRect(0, 0, 1080, 2700);
+
+      // polka dots
+      c.fillStyle = 'rgba(255,255,255,0.62)';
+      for (let y = 45, row = 0; y < 2700; y += 90, row++) {
+        const off = row % 2 ? 45 : 0;
+        for (let x = 45 + off; x < 1080; x += 90) {
+          c.beginPath();
+          c.arc(x, y, 5, 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+
+      // header band + scallop
+      c.fillStyle = '#fff7fa';
+      c.fillRect(0, 0, 1080, 96);
+      for (let x = 0; x < 1080; x += 60) {
+        c.beginPath();
+        c.arc(x + 30, 96, 30, 0, Math.PI);
+        c.fill();
+      }
+      // footer band + scallop
+      c.fillRect(0, 2620, 1080, 80);
+      for (let x = 0; x < 1080; x += 60) {
+        c.beginPath();
+        c.arc(x + 30, 2620, 30, Math.PI, 0);
+        c.fill();
+      }
+
+      // title
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.font = '400 60px Pacifico, cursive';
+      c.fillStyle = 'rgba(255,255,255,0.95)';
+      c.fillText('strawberry milk', 544, 64);
+      c.fillStyle = '#e0597f';
+      c.fillText('strawberry milk', 540, 59);
+
+      drawStrawberry(c, 142, 50, 30, -0.22);
+      drawStrawberry(c, 940, 52, 27, 0.2);
+      drawSparkle(c, 250, 34, 12, '#ffb3c9');
+      drawSparkle(c, 830, 34, 12, '#ffb3c9');
+      drawSparkle(c, 300, 68, 7, '#ffffff');
+      drawSparkle(c, 790, 68, 7, '#ffffff');
+
+      // photo mats
+      mats(c, {
+        pad: 10, radius: 34, fill: '#ffffff',
+        shadow: 'rgba(214,96,134,0.22)', shadowBlur: 26, shadowY: 10,
+        stroke: '#ffd3e1', lineWidth: 3
+      });
+
+      // margin doodles
+      const ys = [402, 1038, 1674, 2310];
+      ys.forEach((y, i) => {
+        if (i % 2 === 0) {
+          drawHeartFill(c, 29, y, 30, '#ff9fbd', -0.15);
+          drawHeartFill(c, 1051, y, 30, '#ffadc6', 0.15);
+          drawSparkle(c, 29, y + 92, 10, '#ffffff');
+          drawSparkle(c, 1051, y + 92, 10, '#ffffff');
+        } else {
+          drawSparkle(c, 29, y, 16, '#ffb3c9');
+          drawSparkle(c, 1051, y, 16, '#ffb3c9');
+          drawHeartFill(c, 29, y + 92, 22, '#ffffff', 0.1);
+          drawHeartFill(c, 1051, y + 92, 22, '#ffffff', -0.1);
+        }
+      });
+      drawStrawberry(c, 29, 1500, 19, -0.2);
+      drawStrawberry(c, 1051, 2136, 19, 0.2);
+
+      // footer hearts
+      drawHeartFill(c, 108, 2666, 22, '#ffadc6', -0.1);
+      drawHeartFill(c, 972, 2666, 22, '#ffadc6', 0.1);
+    });
+  }
+
+  /* ============================================================
+   *  2. Coquette Bow
+   * ============================================================ */
+  function drawCoquetteBg(ctx, W, H) {
+    withDesign(ctx, W, H, (c) => {
+      c.fillStyle = '#fff6f1';
+      c.fillRect(0, 0, 1080, 2700);
+
+      // gingham
+      c.fillStyle = 'rgba(217,140,154,0.15)';
+      for (let x = 0; x < 1080; x += 96) c.fillRect(x, 0, 34, 2700);
+      for (let y = 0; y < 2700; y += 96) c.fillRect(0, y, 1080, 34);
+
+      // header / footer wash
+      c.fillStyle = '#fffaf7';
+      c.fillRect(0, 0, 1080, 96);
+      c.fillRect(0, 2620, 1080, 80);
+      c.fillStyle = '#e8b9c1';
+      c.fillRect(0, 96, 1080, 3);
+      c.fillRect(0, 2617, 1080, 3);
+
+      // title
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.font = 'italic 600 62px "Playfair Display", Georgia, serif';
+      c.fillStyle = '#8f4d58';
+      c.fillText('toi & moi', 540, 56);
+      drawBow(c, 128, 56, 38, '#e3a2ae', '#b97783', -0.12);
+      drawBow(c, 952, 56, 38, '#e3a2ae', '#b97783', 0.12);
+      drawHeartFill(c, 270, 52, 20, '#eab6bf', -0.2);
+      drawHeartFill(c, 810, 52, 20, '#eab6bf', 0.2);
+
+      // mats
+      mats(c, {
+        pad: 14, radius: 30, fill: '#fffdfb',
+        shadow: 'rgba(140,90,90,0.16)', shadowBlur: 26, shadowY: 12,
+        stroke: '#e7bfc6', lineWidth: 3
+      });
+
+      // margins
+      for (const x of [29, 1051]) {
+        const dir = x < 540 ? 1 : -1;
+        for (let k = 0; k < 3; k++) {
+          const y = 420 + k * 34;
+          pearl(c, x, y, 9);
+          pearl(c, x, 2700 - y, 9);
+        }
+        drawBow(c, x, 1056, 23, '#e7b0ba', '#c08893', 0.25 * dir);
+        drawHeartFill(c, x, 1686, 22, '#e9a9b5', 0.15 * dir);
+        drawBow(c, x, 2322, 23, '#e7b0ba', '#c08893', -0.25 * dir);
+      }
+
+      // footer
+      pearl(c, 94, 2666, 11);
+      pearl(c, 986, 2666, 11);
+      drawHeartFill(c, 136, 2666, 14, '#e9a9b5');
+      drawHeartFill(c, 944, 2666, 14, '#e9a9b5');
+    });
+  }
+
+  /* ============================================================
+   *  3. Y2K Chrome
+   * ============================================================ */
+  function drawY2KBg(ctx, W, H) {
+    withDesign(ctx, W, H, (c) => {
+      const g = c.createLinearGradient(0, 0, 0, 2700);
+      g.addColorStop(0, '#dbe8ff');
+      g.addColorStop(0.45, '#e9e0ff');
+      g.addColorStop(1, '#ffe3f1');
+      c.fillStyle = g;
+      c.fillRect(0, 0, 1080, 2700);
+
+      // glow blobs
+      const blob = (x, y, r, col) => {
+        const rg = c.createRadialGradient(x, y, 0, x, y, r);
+        rg.addColorStop(0, col);
+        rg.addColorStop(1, 'rgba(255,255,255,0)');
+        c.fillStyle = rg;
+        c.fillRect(x - r, y - r, r * 2, r * 2);
+      };
+      blob(140, 200, 380, 'rgba(255,255,255,0.78)');
+      blob(960, 900, 440, 'rgba(190,210,255,0.55)');
+      blob(150, 1900, 440, 'rgba(255,200,235,0.6)');
+      blob(930, 2500, 400, 'rgba(255,255,255,0.72)');
+
+      // diagonal sheen
+      c.save();
+      c.globalAlpha = 0.16;
+      c.fillStyle = '#ffffff';
+      for (let i = -2; i < 8; i++) {
+        c.save();
+        c.translate(140 + i * 210, 0);
+        c.rotate(-0.35);
+        c.fillRect(0, -400, 50, 3600);
+        c.restore();
+      }
+      c.restore();
+
+      // chrome title
+      c.textAlign = 'center';
+      c.textBaseline = 'alphabetic';
+      c.lineJoin = 'round';
+      c.font = '400 64px Bungee, "Arial Black", sans-serif';
+      // bayangan keras dulu
+      c.fillStyle = '#7684d8';
+      c.fillText('Y2K BABY', 546, 82);
+      // outline navy
+      c.strokeStyle = '#34386e';
+      c.lineWidth = 12;
+      c.strokeText('Y2K BABY', 540, 76);
+      // isi chrome (gradasi vertikal)
+      const tg = c.createLinearGradient(0, 30, 0, 78);
+      tg.addColorStop(0, '#ffffff');
+      tg.addColorStop(0.3, '#a9c2ff');
+      tg.addColorStop(0.52, '#ffffff');
+      tg.addColorStop(0.78, '#8ea0e8');
+      tg.addColorStop(1, '#eaf1ff');
+      c.fillStyle = tg;
+      c.fillText('Y2K BABY', 540, 76);
+
+      // stars header (di luar area judul, aman di atas mat)
+      drawSparkle(c, 120, 52, 30, '#ffffff', '#34386e', 4);
+      drawSparkle(c, 960, 52, 30, '#ffffff', '#34386e', 4);
+      drawSparkle(c, 188, 34, 11, '#ffd1ea');
+      drawSparkle(c, 894, 68, 11, '#ffd1ea');
+
+      // mats
+      mats(c, {
+        pad: 10, radius: 22, fill: '#ffffff',
+        hardShadow: '#8d9ae6', offsetX: 8, offsetY: 8,
+        stroke: '#34386e', lineWidth: 6
+      });
+
+      // margins
+      const hys = [400, 1056, 1692, 2328];
+      hys.forEach((y, i) => {
+        chromeHeart(c, 29, y, i % 2 ? 24 : 28, i % 2 ? 0.24 : -0.2, 4);
+        chromeHeart(c, 1051, y, i % 2 ? 28 : 24, i % 2 ? -0.24 : 0.2, 4);
+        if (i < 3) {
+          drawSparkle(c, 29, y + 318, 14, '#ffffff', '#34386e', 3);
+          drawSparkle(c, 1051, y + 318, 14, '#ffffff', '#34386e', 3);
+        }
+      });
+
+      // footer
+      drawSparkle(c, 100, 2666, 20, '#ffffff', '#34386e', 3);
+      drawSparkle(c, 980, 2666, 20, '#ffffff', '#34386e', 3);
+      drawSparkle(c, 142, 2650, 9, '#ffd1ea');
+      drawSparkle(c, 938, 2650, 9, '#ffd1ea');
+    });
+  }
+
+  /* ============================================================
+   *  4. Korean Clean 4-Cut
+   * ============================================================ */
+  function drawKoreanBg(ctx, W, H) {
+    withDesign(ctx, W, H, (c) => {
+      c.fillStyle = '#fbf7f1';
+      c.fillRect(0, 0, 1080, 2700);
+
+      // faint dot grid
+      c.fillStyle = '#f0e9de';
+      for (let y = 30; y < 2700; y += 48) {
+        for (let x = 30; x < 1080; x += 48) {
+          c.beginPath();
+          c.arc(x, y, 2.2, 0, Math.PI * 2);
+          c.fill();
+        }
+      }
+
+      // header pills
+      roundRect(c, 68, 32, 92, 46, 23);
+      c.fillStyle = '#ffe0d2';
+      c.fill();
+      drawHeartFill(c, 114, 55, 22, '#ff8f6b');
+      roundRect(c, 920, 32, 92, 46, 23);
+      c.fillStyle = '#dff1ea';
+      c.fill();
+      drawSparkle(c, 966, 55, 15, '#4fa98f');
+
+      // title
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillStyle = '#47433d';
+      c.font = '700 34px Quicksand, "Trebuchet MS", sans-serif';
+      c.fillText('our four cuts', 540, 56);
+      drawHeartFill(c, 392, 55, 18, '#ffb7a3');
+      drawHeartFill(c, 688, 55, 18, '#ffb7a3');
+
+      // mats
+      mats(c, {
+        pad: 12, radius: 26, fill: '#ffffff',
+        shadow: 'rgba(90,70,50,0.12)', shadowBlur: 22, shadowY: 9,
+        stroke: '#eae2d7', lineWidth: 2.5
+      });
+
+      // washi tape on corner mats
+      washi(c, 56, 84, 118, 32, -0.62, '#ffc9b3');
+      washi(c, 1024, 84, 118, 32, 0.62, '#bfe3d6');
+      washi(c, 56, 2632, 118, 32, 0.62, '#ffe1a8');
+      washi(c, 1024, 2632, 118, 32, -0.62, '#ffd0dc');
+
+      // margins
+      const cols = ['#ffb38a', '#a8e0cf', '#ffd76a', '#ffb7c9'];
+      const ys = [420, 1056, 1692, 2328];
+      ys.forEach((y, i) => {
+        if (i % 2 === 0) {
+          drawHeartFill(c, 29, y, 24, cols[i]);
+          drawHeartFill(c, 1051, y, 24, cols[(i + 2) % 4]);
+        } else {
+          drawSparkle(c, 29, y, 16, cols[i]);
+          drawSparkle(c, 1051, y, 16, cols[(i + 2) % 4]);
+        }
+        c.fillStyle = cols[(i + 1) % 4];
+        c.beginPath();
+        c.arc(29, y - 118, 7, 0, Math.PI * 2);
+        c.fill();
+        c.beginPath();
+        c.arc(1051, y - 118, 7, 0, Math.PI * 2);
+        c.fill();
+      });
+
+      // footer accents
+      c.fillStyle = '#ffb38a';
+      c.beginPath();
+      c.arc(150, 2666, 8, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = '#a8e0cf';
+      c.beginPath();
+      c.arc(930, 2666, 8, 0, Math.PI * 2);
+      c.fill();
+    });
+  }
+
+  /* ============================================================
+   *  Daftar frame bawaan
+   * ============================================================ */
+  const base = () => ({
+    kind: 'builtin', width: STRIP_W, height: STRIP_H, radius: 22, slots: defaultSlots()
+  });
+
+  const builtins = [
+    Object.assign(base(), {
+      id: 'strawberry',
+      name: 'Strawberry Milk',
+      drawBg: drawStrawberryBg,
+      dateStyle: { family: 'Pacifico, cursive', weight: '400', style: '', size: 36, color: '#d9577d' }
+    }),
+    Object.assign(base(), {
+      id: 'coquette',
+      name: 'Coquette Bow',
+      drawBg: drawCoquetteBg,
+      dateStyle: { family: '"Playfair Display", Georgia, serif', weight: '600', style: 'italic', size: 40, color: '#8f4d58' }
+    }),
+    Object.assign(base(), {
+      id: 'y2k',
+      name: 'Y2K Chrome',
+      drawBg: drawY2KBg,
+      dateStyle: { family: 'Bungee, sans-serif', weight: '400', style: '', size: 28, color: '#34386e' }
+    }),
+    Object.assign(base(), {
+      id: 'korean',
+      name: 'Korean Clean',
+      drawBg: drawKoreanBg,
+      dateStyle: { family: '"Space Mono", monospace', weight: '700', style: '', size: 32, color: '#ff8552' }
+    })
+  ];
+
+  PB.Frames = {
+    builtins,
+    defaultSlots,
+    labelForSlot,
+    normalizeSlots,
+    STRIP_W,
+    STRIP_H,
+    COL_X,
+    ROW_Y,
+    SLOT_W,
+    SLOT_H
+  };
+})();

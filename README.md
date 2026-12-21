@@ -1,0 +1,285 @@
+# kita·booth 💕
+
+Photobooth online **100% gratis** buat kalian berdua yang lagi LDR. Berdua beda kota, beda pulau, atau beda negara? Tetap bisa "foto bareng" dalam satu strip: kalian masuk ke room yang sama, hitung mundur jalan serentak di dua perangkat, lalu masing-masing mengunduh strip PNG yang sama persis.
+
+- **Tanpa install, tanpa build tool, tanpa server bayar.** Murni HTML + CSS + JavaScript.
+- **Hosting gratis di GitHub Pages** (HTTPS otomatis, syarat kamera di browser).
+- **Mode online gratis** pakai Supabase Realtime (Broadcast + Presence) — cukup daftar akun Supabase, tanpa kartu kredit.
+- **Foto nggak disimpan di server mana pun.** Foto dan frame cuma "lewat" sebentar, langsung hilang setelah sesi/room ditutup.
+- **Tanpa desain berhak cipta.** Semua 4 frame bawaan digambar sendiri pakai Canvas.
+
+> Status repo ini: sudah dites end-to-end di Chrome untuk **Mode Solo**, **Mode lokal (2 tab)**, **Frame Custom (upload, drag/resize slot, simpan, kirim ke pasangan, template PNG, ekspor/impor `.pbframe`)**, dan tampilan mobile. Jalur online Supabase sudah ditulis sesuai API resmi, tapi belum bisa dites langsung dari sini karena butuh proyek Supabase milikmu sendiri (lihat [Aktifkan mode online](#2-aktifkan-mode-online-gratis-supabase)).
+
+---
+
+## Daftar isi
+
+1. [Fitur](#fitur)
+2. [Jalanin di komputer sendiri](#jalanin-di-komputer-sendiri)
+3. [Aktifkan mode online gratis (Supabase)](#2-aktifkan-mode-online-gratis-supabase)
+4. [Deploy gratis ke GitHub Pages](#3-deploy-gratis-ke-github-pages)
+5. [Biar proyek Supabase nggak di-pause (opsional)](#4-biar-proyek-supabase-nggak-di-pause-opsional)
+6. [Cara pakai](#cara-pakai)
+7. [Frame custom](#frame-custom)
+8. [Struktur folder](#struktur-folder)
+9. [Batasan & hal yang perlu diketahui](#batasan--hal-yang-perlu-diketahui)
+10. [Troubleshooting](#troubleshooting)
+11. [Keamanan](#keamanan)
+
+---
+
+## Fitur
+
+| Fitur | Keterangan |
+| --- | --- |
+| Mode online (2 perangkat) | Pembuat room dapat kode 8 karakter (contoh `ABCD-2345`), pasangan tinggal gabung pakai kode itu. |
+| 4 pose serentak | Hitung mundur 3-2-1 jalan bareng di dua perangkat; masing-masing motret 4 pose. |
+| Strip 1080×2700 | Kolom kiri = pembuat room, kolom kanan = pasangan. Hasil akhir diunduh PNG resolusi penuh. |
+| 4 frame bawaan | Strawberry Milk, Coquette Bow, Y2K Chrome, Korean Clean 4-Cut. Semua digambar orisinal dengan Canvas. |
+| Stempel tanggal otomatis | Bisa dimatikan; pilihan tanggal & frame ikut tersinkron ke pasangan. |
+| Frame custom | Upload gambar sendiri (PNG/JPG/WebP maks 5 MB), atur posisi 8 slot foto, simpan di browser, otomatis dikirim ke pasangan saat room online. |
+| Editor slot lengkap | Drag buat mindahin kotak, tarik sudut kanan-bawah buat resize, unduh template PNG 1080×2700 buat didesain di Canva/Figma, ekspor/impor `.pbframe`. |
+| Mode Solo | Buat tes cepat atau kalau mau foto sendiri (kolom A terisi, kolom B placeholder). |
+| Mode lokal | Tanpa Supabase: `Buat Room` / `Gabung` jalan lewat `BroadcastChannel` — cuma buat 2 tab di browser yang sama. |
+| Kamera | Mirror on/off, ganti kamera depan/belakang (kalau perangkat mendukung), fallback pesan ramah kalau kamera diblokir (termasuk browser dalam aplikasi seperti Instagram/TikTok). |
+| Tahan gangguan | Foto pakai ack + retry otomatis, frame custom dikirim per-chunk dengan konfirmasi, kalau koneksi putus strip yang sudah jadi tetap bisa diunduh. |
+
+---
+
+## Jalanin di komputer sendiri
+
+Kamera di browser cuma jalan di **`localhost`/`127.0.0.1` atau HTTPS**, jadi jangan buka `index.html` langsung dengan klik dua kali (`file://`). Paling gampang pakai server statis bawaan Python:
+
+```bash
+cd photobooth
+python -m http.server 8123
+```
+
+Lalu buka **<http://127.0.0.1:8123/>** di Chrome/Edge/Firefox/Safari.
+
+- Tanpa konfigurasi apa pun, kamu sudah bisa pakai **Mode Solo** dan **Mode lokal** (buka tab kedua di browser yang sama, klik `Buat Room` di tab 1, lalu `Gabung` pakai kodenya di tab 2).
+- Mau tes dari HP di jaringan Wi-Fi yang sama? Kamera butuh HTTPS, jadi paling praktis tes lewat GitHub Pages (atau tunnel HTTPS seperti `cloudflared` / `ngrok`).
+
+---
+
+## 2. Aktifkan mode online gratis (Supabase)
+
+Cukup sekali, sekitar 5 menit. Tidak perlu bikin tabel apa pun untuk fitur inti.
+
+1. Daftar/masuk di <https://supabase.com> → **New project**. Pilih nama bebas, region terdekat (mis. Singapore), dan simpan database password (nggak dipakai di sini).
+2. Tunggu proyek selesai disiapkan (± 1–2 menit).
+3. Buka **Project Settings → API** (di dashboard baru: menu **Data API** / **API Keys**):
+   - Salin **Project URL**, contoh `https://abcdefghijklm.supabase.co`
+   - Salin **anon / publishable key** (kunci publik yang memang aman ditaruh di browser)
+4. Buka `js/config.js` di repo ini, tempel ke dua baris yang tersedia:
+
+   ```js
+   window.PB_CONFIG = {
+     SUPABASE_URL: "https://abcdefghijklm.supabase.co",
+     SUPABASE_ANON_KEY: "isi-anon-atau-publishable-key-di-sini"
+   };
+   ```
+
+5. Simpan. Muat ulang halaman: tulisan di lobby berubah jadi *"Room online siap ✨"*.
+
+Catatan:
+
+- **Jangan pernah** menaruh *secret key* / `service_role` di `js/config.js`. Itu kunci rahasia yang bisa melewati semua aturan keamanan database.
+- Proyek Supabase gratis otomatis **di-pause setelah 7 hari tanpa aktivitas**. Kalau kena pause, website menampilkan pesan untuk membuka dashboard → pilih proyek → **Resume project**. Lihat [bagian keep-alive](#4-biar-proyek-supabase-nggak-di-pause-opsional) kalau mau otomatis.
+- Mau paksa Mode lokal walaupun Supabase sudah diisi? Tambahkan `?local=1` di URL, contoh `https://namakamu.github.io/photobooth/?local=1`.
+- Kalau `js/config.js` masih kosong, tombol `Buat Room` dan `Gabung` otomatis jalan di Mode lokal (dengan keterangan di lobby).
+
+---
+
+## 3. Deploy gratis ke GitHub Pages
+
+Supaya bisa dipakai berdua dari perangkat masing-masing, upload foldernya ke GitHub lalu nyalakan Pages. Repo harus **public** (Pages gratis untuk repo publik) dan akun GitHub gratis sudah cukup.
+
+### Cara gampang (lewat terminal)
+
+```bash
+cd photobooth
+git init
+git add .
+git commit -m "kita booth: photobooth berdua"
+git branch -M main
+# ganti USERNAME dengan username GitHub kamu, dan buat dulu repo kosong bernama photobooth di github.com/new
+git remote add origin https://github.com/USERNAME/photobooth.git
+git push -u origin main
+```
+
+Lalu di GitHub: buka repo → **Settings → Pages** → *Build and deployment* → Source: **Deploy from a branch** → Branch: **`main`** + folder **`/ (root)`** → **Save**.
+
+Tunggu 1–2 menit, situs kamu ada di:
+
+```
+https://USERNAME.github.io/photobooth/
+```
+
+Bagikan alamat itu ke pasangan (boleh pakai nama repo lain, alamatnya ikut menyesuaikan). Setiap kali `git push` ke `main`, Pages otomatis memperbarui.
+
+> Kalau mau pakai domain sendiri: tambahkan file `CNAME` di root dan atur DNS-nya (di luar cakupan README ini).
+
+### Setelah online
+
+- Buka halaman → isi nama panggilan → **Buat Room** → bagikan kode (tombol **Salin**).
+- Pasangan buka alamat yang sama → isi nama → tempel kode → **Gabung**.
+- Kamu (pembuat room) yang menekan **Mulai 4 Pose**. Hitung mundur dan pengambilan foto jalan di dua perangkat.
+
+---
+
+## 4. Biar proyek Supabase nggak di-pause (opsional)
+
+Repo ini sudah menyertakan workflow GitHub Actions `.github/workflows/keepalive.yml` yang mem-ping Supabase tiap 3 hari, plus `PB.Room.pingSupabase()` yang jalan tiap halaman lobby dibuka.
+
+**Langkah sekali pasang:**
+
+1. Di Supabase → **SQL Editor** → **New query** → jalankan:
+
+   ```sql
+   create table if not exists public.ping (
+     id int primary key
+   );
+
+   insert into public.ping (id) values (1)
+   on conflict (id) do nothing;
+
+   alter table public.ping enable row level security;
+
+   create policy "ping boleh dibaca publik"
+     on public.ping for select
+     to anon, authenticated
+     using (true);
+   ```
+
+   Tabel ini cuma berisi satu baris angka `1`; nggak ada data kalian di situ.
+
+2. Di repo GitHub → **Settings → Secrets and variables → Actions → New repository secret**, tambahkan dua secret:
+   - `SUPABASE_URL` → Project URL Supabase kamu
+   - `SUPABASE_ANON_KEY` → anon/publishable key yang sama dengan di `js/config.js`
+
+3. Buka tab **Actions** → workflow **Supabase keep-alive** → **Run workflow** buat ngetes. Kalau hijau, beres.
+
+Catatan:
+
+- Kalau secret belum diisi, workflow selesai dengan pesan "lewati ping" tanpa error.
+- GitHub Actions juga menonaktifkan jadwal setelah repo **60 hari tanpa aktivitas**. Kalau kamu nggak pernah push dalam 2 bulan, buka tab Actions dan aktifkan lagi workflow-nya (atau klik *Run workflow*).
+- Ini cuma memperpanjang umur proyek gratis; kalau proyek sudah terlanjur di-pause, tetap harus di-Resume manual dari dashboard Supabase.
+
+---
+
+## Cara pakai
+
+### Mode online (2 perangkat)
+
+1. Berdua buka alamat website.
+2. **Pembuat room** (boleh siapa saja): isi nama → **Buat Room** → salin kode 8 karakter → kirim ke pasangan.
+3. **Pasangan**: isi nama → tempel kode di kolom `KODE ROOM` → **Gabung**. Kalau muncul "Pembuat room terputus", cek kodenya atau pastikan pembuat room masih membuka room-nya.
+4. Begitu badge di kamera hijau (*Terhubung · Nama*), kalian bisa saling ganti frame dan toggle tanggal — pilihan di satu sisi langsung diikuti sisi lain.
+5. **Pembuat room** menekan **Mulai 4 Pose**. Di layar kalian berdua muncul hitungan mundur 3-2-1, lalu otomatis jepret pose 1, jeda sebentar, lanjut pose 2–4.
+6. Setelah selesai: cek strip di panel **Hasil Strip** lalu tekan **Unduh PNG**. Nama file: `kita-booth-TANGGAL-nama-kode.png`.
+
+### Mode Solo
+
+Klik **Langsung Mode Solo →** di lobby (nama boleh diisi atau dikosongkan). Cocok buat tes kamera/frame. Kolom kiri (A) terisi fotomu, kolom kanan (B) tetap placeholder.
+
+### Mode lokal (2 tab di browser yang sama)
+
+Kalau `js/config.js` belum diisi (atau ada `?local=1`), tombol **Buat Room** dan **Gabung** otomatis pakai `BroadcastChannel`:
+
+- Tab 1: isi nama → **Buat Room** → salin kodenya.
+- Tab 2 (browser yang sama): isi nama → tempel kode → **Gabung**.
+- Sisanya sama persis dengan mode online. Ini juga cara paling gampang buat ngetes semua fitur sebelum push ke GitHub.
+
+### Kalau ada yang keluar / koneksi putus
+
+- Pembuat room bisa menekan **Batalkan** saat sesi berjalan (pasangan ikut dibatalkan).
+- Kalau pasangan keluar di tengah sesi, strip yang sudah terkumpul tetap bisa diunduh; slot yang belum terisi ditandai placeholder.
+- Setelah selesai, tombol berubah jadi **Ulangi 4 Pose** buat sesi baru.
+
+---
+
+## Frame custom
+
+Tombol **+ Frame Custom** di room (atau **🎨 Bikin / kelola frame custom** di lobby) membuka editor. Semua frame tersimpan **hanya di browser kamu** (IndexedDB), bukan di server.
+
+1. **Upload gambar frame** — PNG/JPG/WebP, maksimal 5 MB, disarankan rasio 2:5 (mis. 1080×2700). Gambar otomatis dipotong cover ke 1080×2700 dan dikompres ke WebP (fallback PNG kalau browser nggak bisa bikin WebP) biar ringan dikirim.
+2. Atur **8 slot foto**: `A1–A4` = kolom kiri untuk pembuat room, `B1–B4` = kolom kanan untuk pasangan.
+   - **Tarik kotaknya** buat mindahin posisi.
+   - **Tarik sudut kanan-bawah kotak yang dipilih** buat ngubah ukuran.
+   - Tombol **Reset posisi slot** balik ke layout bawaan.
+   - Bingung naruh kotak di mana? Klik **Unduh template PNG (1080×2700)** — itu gambar panduan berisi kotak-kotak slot; desain di Canva/Figma di atasnya, ekspor PNG, lalu upload lagi ke sini.
+3. Isi **Nama frame** → **Simpan & Pakai**. Frame langsung aktif dan (kalau sedang di room online dan pasangan sudah masuk) otomatis dikirim ke pasangan sebagai badge *"dari pasangan"*.
+4. Di daftar **Frame tersimpan**: **Edit** (atau klik nama frame) buat memuat ulang ke editor, **Ekspor** (`.pbframe`), **Hapus**. Kalau editor dibuka dari dalam room, ada juga tombol **Pakai** buat langsung memakainya (dan mengirimnya ke pasangan). Kalau dibuka dari lobby, frame yang baru disimpan otomatis jadi pilihan saat kamu masuk room.
+5. **Impor `.pbframe`** buat mindahin frame ke perangkat lain atau kiriman manual dari pasangan. Frame hasil impor otomatis tersimpan di browser kamu.
+
+Cara pengiriman ke pasangan: gambar dikirim lewat room dalam potongan kecil (chunk) yang dikonfirmasi satu per satu, jadi nggak nabrak batas ukuran pesan Supabase. Kalau pengiriman gagal setelah 2 percobaan, muncul saran buat ekspor `.pbframe` dan kirim manual. Frame yang kamu terima saat sesi berjalan cuma ada di memori (hilang kalau halaman ditutup) — minta pasangan kirim `.pbframe`-nya atau pilih lagi frame-nya kalau mau disimpan permanen.
+
+---
+
+## Struktur folder
+
+```
+photobooth/
+├── index.html                  # semua tampilan: lobby, room, modal editor
+├── favicon.svg
+├── css/
+│   └── style.css               # tema, komponen, responsif, modal, animasi
+├── js/
+│   ├── config.js               # ← isi SUPABASE_URL & SUPABASE_ANON_KEY di sini
+│   ├── util.js                 # helper: kode room, canvas, blob, toast, suara
+│   ├── frames.js               # 4 frame bawaan (digambar pakai Canvas) + layout slot
+│   ├── frame-store.js          # simpan/muat frame custom di IndexedDB
+│   ├── strip.js                # penyusun strip 1080×2700 (frame + foto + tanggal)
+│   ├── camera.js               # akses kamera, mirror, kompresi JPEG
+│   ├── room.js                 # transport room: Supabase Realtime / BroadcastChannel
+│   ├── frame-editor.js         # editor frame custom (upload, drag, template, impor/ekspor)
+│   └── main.js                 # alur utama: lobby → room → sesi 4 pose → unduh
+├── vendor/
+│   └── supabase.js             # supabase-js (disimpan lokal biar nggak tergantung CDN)
+├── .github/workflows/keepalive.yml  # ping Supabase tiap 3 hari (opsional)
+└── README.md
+```
+
+Font diambil dari Google Fonts (`Bungee`, `Pacifico`, `Playfair Display`, `Quicksand`, `Space Mono`); kalau internet lambat/keblok, tampilan tetap jalan dengan font cadangan sistem.
+
+---
+
+## Batasan & hal yang perlu diketahui
+
+- **Foto & frame nggak pernah disimpan di server.** Supabase cuma meneruskan pesan (broadcast) dan status hadir (presence). Kalau satu sisi keluar sebelum sempat mengunduh, foto di sisi itu hilang.
+- **Batas paket gratis Supabase:** payload broadcast maks **256 KB** per pesan, 100 pesan/detik, 200 koneksi bersamaan. Aplikasi ini menyesuaikan: tiap foto dikompres di bawah ±195.000 karakter (sekitar 146 KB), frame custom dikirim dalam potongan 120.000 karakter. Untuk pemakaian berdua, kuotanya sangat longgar.
+- **Proyek gratis Supabase di-pause setelah 7 hari tanpa aktivitas.** Pesan error di aplikasi sudah mengarahkan ke tombol *Resume project*.
+- **Kamera butuh HTTPS atau localhost.** Di browser dalam aplikasi (Instagram, TikTok, Line, dll.) kamera & unduhan sering diblokir; aplikasi mendeteksi ini dan menyarankan buka di Chrome/Safari.
+- **Unduhan di iPhone/iPad:** Safari iOS menyimpan file ke app **Files**; cek di sana kalau unduhan nggak langsung muncul di Galeri.
+- **Mode lokal cuma untuk 2 tab di browser yang sama** — beda perangkat butuh Supabase.
+- **Nama panggilan & frame custom** disimpan di `localStorage`/`IndexedDB` perangkat kamu sendiri.
+- **Desain frame bawaan orisinal.** Jangan upload gambar milik orang lain/karakter berhak cipta ke frame custom kalau mau dibagikan publik.
+
+---
+
+## Troubleshooting
+
+| Gejala | Penyebab & solusi |
+| --- | --- |
+| "Kamera nggak ketemu di perangkat ini" / "Izin kamera ditolak" | Browser belum diizinkan pakai kamera. Klik ikon kunci/kamera di address bar → izinkan kamera → muat ulang atau ketuk area kamera buat coba lagi. Pastikan alamatnya `https://` atau `localhost`/`127.0.0.1`. |
+| Kamera kebuka tapi hitam / nggak ada gambar | Coba **Ganti Kamera**; tutup aplikasi lain yang lagi pakai kamera; di laptop cek apakah kamera ditutup fisik (webcam shutter). |
+| "Room nggak ketemu" padahal kode benar | Pastikan pembuat room masih membuka room-nya (jangan refresh/keluar) dan kodenya 8 karakter (`XXXX-XXXX`). Di mode online, beri jeda sebentar lalu coba **Gabung** lagi. |
+| "Gagal nyambung ke layanan room" + pesan pause | Proyek Supabase mungkin di-pause atau URL/key salah. Buka dashboard Supabase → **Resume project**; cek ulang `js/config.js` (URL harus diawali `https://`). |
+| Tombol Buat Room jalan di Mode lokal padahal sudah isi config | Cek `js/config.js` tidak ada salah ketik/spasi; URL harus lengkap `https://...supabase.co`; muat ulang halaman (Ctrl+F5). Pastikan URL tidak sedang memakai `?local=1`. |
+| Pasangan masuk tapi frame custom nggak muncul | Lihat status di bawah toggle tanggal (mis. "Mengirim frame… 3/5"). Kalau gagal, ekspor `.pbframe` dari daftar frame tersimpan dan minta pasangan **Impor .pbframe**. |
+| Foto pasangan nggak masuk di beberapa pose | Aplikasi otomatis minta kirim ulang; kalau tetap kosong, slot ditandai placeholder di strip. Ulangi sesi dengan koneksi lebih stabil. |
+| Tombol unduh nggak menghasilkan file | Browser dalam aplikasi sering memblokir unduhan. Buka di Chrome/Safari; coba lagi **Unduh PNG**. |
+| Halaman blank setelah update | Hard refresh (Ctrl+Shift+R / Cmd+Shift+R). Pastikan tidak ada file yang gagal ter-push. |
+| Keep-alive Actions gagal | Cek secret `SUPABASE_URL` & `SUPABASE_ANON_KEY`, pastikan tabel `ping` + policy sudah dibuat, dan proyek belum di-pause. |
+
+---
+
+## Keamanan
+
+- `SUPABASE_ANON_KEY` (atau publishable key) **memang dirancang publik** dan aman berada di `js/config.js` repo publik. Kunci ini cuma bisa melakukan hal-hal yang diizinkan aturan RLS.
+- **Jangan pernah** menempel `service_role` / secret key di file mana pun di repo ini, di secret GitHub Actions, atau di chat.
+- Fitur inti tidak memakai tabel/storage Supabase sama sekali; tidak ada data foto/nama yang tersimpan di database.
+- Kode room bersifat acak (8 karakter dari alfabet 32 huruf/angka tanpa karakter mirip seperti `I`, `O`, `0`, `1`), jadi sulit ditebak orang lain. Room tetap bersifat publik untuk siapa pun yang tahu kodenya — jangan bagikan kode ke orang yang bukan pasanganmu.
+
+Selamat foto-fotoan berdua! 📸💕

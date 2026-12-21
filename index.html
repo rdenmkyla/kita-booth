@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#ffeef4">
+  <meta name="description" content="kita·booth — photobooth online gratis buat kalian berdua, jarak jauh pun bisa foto bareng.">
+  <title>kita·booth — photobooth berdua, gratis</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Pacifico&family=Playfair+Display:ital,wght@0,600;1,500;1,600&family=Quicksand:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-view="lobby">
+
+  <!-- ============================ LOBBY ============================ -->
+  <section id="view-lobby" class="view">
+    <div class="lobby-wrap">
+      <header class="hero">
+        <div class="logo" aria-label="kita booth">kita<span>·</span>booth</div>
+        <p class="tagline">Photobooth jarak jauh buat kalian berdua 💕</p>
+        <p class="sub">Gratis, tanpa install, dan foto kalian nggak disimpan di server mana pun.</p>
+      </header>
+
+      <div class="lobby-grid">
+        <div class="card lobby-card">
+          <label class="field-label" for="input-name">Nama panggilan kamu</label>
+          <input id="input-name" class="input" type="text" maxlength="16" placeholder="mis. Sayang" autocomplete="nickname" aria-label="Nama panggilan">
+
+          <button id="btn-create-room" class="btn primary big full" type="button">Buat Room</button>
+
+          <div class="or"><span>atau gabung ke room pasangan</span></div>
+          <div class="join-row">
+            <input id="input-code" class="input code-input" type="text" maxlength="9" placeholder="KODE ROOM" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="Kode room">
+            <button id="btn-join-room" class="btn secondary" type="button">Gabung</button>
+          </div>
+
+          <button id="btn-solo" class="btn ghost full" type="button">Langsung Mode Solo →</button>
+
+          <div class="lobby-links">
+            <button id="btn-lobby-editor" class="link-btn" type="button">🎨 Bikin / kelola frame custom</button>
+          </div>
+
+          <p id="config-note" class="hint"></p>
+        </div>
+
+        <div class="lobby-preview" aria-hidden="true">
+          <span class="preview-tape tape-a"></span>
+          <span class="preview-tape tape-b"></span>
+          <canvas id="lobby-preview-canvas" width="324" height="810"></canvas>
+          <p class="preview-caption">4 pose · 4 frame bawaan · frame custom sesukamu</p>
+        </div>
+      </div>
+
+      <footer class="footer">Dibuat buat kalian berdua · jalan di browser, tanpa server sendiri</footer>
+    </div>
+  </section>
+
+  <!-- ============================ ROOM ============================ -->
+  <section id="view-room" class="view hidden">
+    <div class="room-wrap">
+      <header class="room-top">
+        <button id="btn-leave" class="btn tiny ghost" type="button">← Keluar</button>
+        <div class="brand-mini">kita<span>·</span>booth</div>
+        <div id="room-code-wrap" class="room-code hidden">
+          <span class="room-code-label">Kode room</span>
+          <strong id="room-code-text">----</strong>
+          <button id="btn-copy-code" class="btn tiny secondary" type="button">Salin</button>
+        </div>
+      </header>
+
+      <div class="room-grid">
+        <!-- Kamera -->
+        <section class="stage card">
+          <div class="cam-frame" id="cam-frame">
+            <video id="camera-video" class="cam-video" autoplay playsinline muted></video>
+
+            <div id="cam-placeholder" class="cam-placeholder">
+              <div class="cam-placeholder-icon">📷</div>
+              <p id="cam-placeholder-text">Menyalakan kamera…</p>
+              <p class="hint">Kalau macet, ketuk di sini buat coba lagi.</p>
+            </div>
+
+            <div id="countdown" class="countdown hidden">3</div>
+            <div id="flash" class="flash"></div>
+
+            <div class="cam-top">
+              <span id="status-partner" class="badge"><i class="status-dot"></i><span id="status-text">…</span></span>
+            </div>
+
+            <div class="cam-bottom">
+              <div id="pose-dots" class="pose-dots" aria-label="Progres pose"></div>
+              <div class="cam-tools">
+                <button id="btn-mirror" class="chip" type="button" aria-pressed="true">Mirror: ON</button>
+                <button id="btn-switch-cam" class="chip" type="button">Ganti Kamera</button>
+              </div>
+            </div>
+          </div>
+
+          <p id="stage-hint" class="stage-hint"></p>
+
+          <div class="stage-actions">
+            <button id="btn-start" class="btn primary big" type="button" disabled>Mulai 4 Pose</button>
+            <button id="btn-cancel" class="btn ghost hidden" type="button">Batalkan</button>
+          </div>
+        </section>
+
+        <!-- Panel kanan -->
+        <aside class="panel">
+          <section class="card panel-card">
+            <div class="section-head">
+              <h2>Pilih Frame</h2>
+              <button id="btn-open-editor" class="btn tiny secondary" type="button">+ Frame Custom</button>
+            </div>
+            <div id="frame-picker" class="frame-picker" role="listbox" aria-label="Pilihan frame"></div>
+            <label class="switch-row">
+              <input type="checkbox" id="toggle-date" checked>
+              <span>Stempel tanggal otomatis</span>
+            </label>
+            <p id="frame-status" class="hint frame-status"></p>
+          </section>
+
+          <section class="card panel-card">
+            <div class="section-head">
+              <h2>Hasil Strip</h2>
+              <span class="hint small">1080 × 2700 px</span>
+            </div>
+            <div class="strip-holder">
+              <canvas id="strip-canvas" width="1080" height="2700" aria-label="Preview strip foto"></canvas>
+            </div>
+            <div class="strip-actions">
+              <button id="btn-download" class="btn primary full" type="button" disabled>Unduh PNG</button>
+            </div>
+          </section>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ MODAL EDITOR FRAME ============================ -->
+  <div id="modal-editor" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="editor-title">
+    <div class="modal-card editor-card">
+      <header class="modal-head">
+        <div>
+          <h2 id="editor-title">Frame Custom</h2>
+          <p class="hint">Upload gambar, atur posisi 8 kotak foto, simpan. Bisa langsung dikirim ke pasangan.</p>
+        </div>
+        <button id="btn-close-editor" class="icon-btn" type="button" aria-label="Tutup editor">×</button>
+      </header>
+
+      <div class="editor-grid">
+        <div class="editor-canvas-wrap">
+          <canvas id="editor-canvas" width="648" height="1620" aria-label="Editor posisi slot frame"></canvas>
+          <p id="editor-hint" class="hint center">Tarik kotak buat mindahin · tarik sudut kanan-bawah buat ngubah ukuran</p>
+        </div>
+
+        <div class="editor-side">
+          <div class="editor-block">
+            <button id="btn-upload-bg" class="btn secondary full" type="button">1 · Upload gambar frame</button>
+            <p id="editor-file-info" class="hint">Belum ada gambar — upload dulu, atau pakai template.</p>
+            <button id="btn-editor-template" class="btn tiny ghost full" type="button">⬇ Unduh template PNG (1080×2700)</button>
+          </div>
+
+          <div class="editor-block">
+            <label class="field-label" for="editor-name">Nama frame</label>
+            <input id="editor-name" class="input" type="text" maxlength="30" placeholder="mis. Anniv Kita">
+            <button id="btn-editor-save" class="btn primary full" type="button">2 · Simpan &amp; Pakai</button>
+            <div class="btn-row">
+              <button id="btn-editor-reset" class="btn tiny ghost" type="button">Reset posisi slot</button>
+              <button id="btn-editor-new" class="btn tiny ghost" type="button">Frame baru</button>
+            </div>
+          </div>
+
+          <div class="editor-block">
+            <div class="section-head">
+              <h3>Frame tersimpan</h3>
+              <button id="btn-editor-import" class="btn tiny ghost" type="button">Impor .pbframe</button>
+            </div>
+            <div id="saved-frames" class="saved-frames"></div>
+          </div>
+
+          <p class="hint">Sisi A (kiri) = pembuat room · sisi B (kanan) = pasangan. Frame tersimpan cuma di browser ini — ekspor <strong>.pbframe</strong> buat pindah perangkat atau kirim manual ke pasangan.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <input type="file" id="file-frame-bg" accept="image/png,image/jpeg,image/webp" hidden>
+  <input type="file" id="file-frame-import" accept=".pbframe,application/json" hidden>
+
+  <script src="vendor/supabase.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/util.js"></script>
+  <script src="js/frames.js"></script>
+  <script src="js/frame-store.js"></script>
+  <script src="js/strip.js"></script>
+  <script src="js/camera.js"></script>
+  <script src="js/room.js"></script>
+  <script src="js/frame-editor.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
