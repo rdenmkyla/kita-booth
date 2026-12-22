@@ -749,7 +749,7 @@
       });
       wrap.appendChild(btn);
 
-      PB.Strip.render(c, frame, emptyShots(), { dateOn: state.dateOn, caption: currentCaption() }).catch(() => {});
+      PB.Strip.render(c, frame, emptyShots(), { dateOn: state.dateOn, caption: frame.caption }).catch(() => {});
     }
     if (!frames.length) {
       wrap.innerHTML = '<p class="hint">Frame belum tersedia.</p>';
@@ -1337,13 +1337,15 @@
       }
       launchPose(sid, pose);
 
-      let ok = await waitPoseDone(sid, pose, needA, needB, 9000);
+      const poseWait = state.burstCount > 1 ? 20000 : 9000;
+      const retryWait = state.burstCount > 1 ? 9000 : 4500;
+      let ok = await waitPoseDone(sid, pose, needA, needB, poseWait);
       if (!ok && state.sessionId === sid && !state.cancelFlag) {
         // minta kirim ulang foto pasangan yang belum masuk (kalau pasangan masih online)
         const stillNeedsB = needB && !!state.partner && !state.shots.b[pose];
         if (stillNeedsB) {
           await state.room.send({ type: 'need-photo', sessionId: sid, pose, side: 'b' });
-          await waitPoseDone(sid, pose, needA, needB, 4500);
+          await waitPoseDone(sid, pose, needA, needB, retryWait);
         }
       }
       await sleep(450);
@@ -1739,6 +1741,13 @@
   }
 
   function onRemoteCancel(msg) {
+    if (state.retakeMode && msg.sessionId === state.sessionId) {
+      state.cancelFlag = true;
+      cancelBurst();
+      hideIdea();
+      finishRetake(false).catch(() => {});
+      return;
+    }
     if (state.role !== 'guest') return;
     state.cancelFlag = true;
     if (state.phase === 'running') state.phase = 'idle';
