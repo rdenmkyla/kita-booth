@@ -2033,13 +2033,14 @@
     galleryObjUrls.clear();
   }
 
-  function galleryItem(rec, { big = false } = {}) {
+function galleryItem(rec, { big = false } = {}) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'gallery-item';
     btn.dataset.galleryId = rec.id;
+    const url = urlForBlob(rec.thumbBlob || rec.blob);
     const img = document.createElement('img');
-    img.src = urlForBlob(rec.thumbBlob || rec.blob);
+    img.src = url;
     img.alt = 'Strip ' + (rec.frameName || '');
     const cap = document.createElement('span');
     cap.className = 'gallery-cap';
@@ -2055,9 +2056,8 @@
   async function renderGallery() {
     const inline = $('gallery-grid');
     const modalGrid = $('gallery-grid-modal');
-    const detail = $('gallery-detail');
-    const view = $('gallery-view');
     if (!inline && !modalGrid) return;
+    revokeGalleryUrls();
     const list = await PB.FrameStore.stripGetAll();
     const has = list.length > 0;
     const emptyHtml = '<p class="hint">Belum ada strip tersimpan. Foto dulu ya — hasilnya muncul di sini otomatis.</p>';
