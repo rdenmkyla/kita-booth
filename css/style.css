@@ -655,6 +655,16 @@ body.modal-open { overflow: hidden; }
   font-weight: 700;
   color: var(--pink-deep);
 }
+.frame-poses {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #ffe9f0;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #b4456d;
+  letter-spacing: 0.02em;
+}
 
 .switch-row {
   display: flex;
@@ -730,6 +740,7 @@ body.modal-open { overflow: hidden; }
 .modal-head h2 { margin: 0 0 4px; font-size: 22px; color: #4a2a39; }
 .modal-head .hint { margin: 0; }
 
+.editor-card { width: min(1160px, 100%); }
 .editor-grid {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -738,6 +749,8 @@ body.modal-open { overflow: hidden; }
 }
 
 .editor-canvas-wrap {
+  position: sticky;
+  top: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -759,6 +772,63 @@ body.modal-open { overflow: hidden; }
 #editor-canvas:active { cursor: grabbing; }
 .editor-canvas-wrap .hint { max-width: 320px; }
 #editor-slot-info { margin: 0; font-weight: 700; color: #8a5a6e; }
+
+/* kontrol gaya di panel editor */
+.select-input { padding: 9px 12px; font-size: 13px; border-radius: 12px; }
+.color-input { padding: 3px; height: 40px; width: 100%; cursor: pointer; border-radius: 12px; }
+.range-input { width: 100%; accent-color: var(--pink); cursor: pointer; margin: 2px 0; }
+.field-row { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.field-row .field-label { margin-bottom: 0; }
+.check-row {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 12.5px; font-weight: 700; color: var(--muted); cursor: pointer; user-select: none;
+  grid-column: 1 / -1;
+}
+.check-row input { width: 17px; height: 17px; accent-color: var(--pink); cursor: pointer; }
+
+.bg-editor {
+  display: flex; flex-direction: column; gap: 9px;
+  padding: 10px; border-radius: 14px; background: #fff; border: 2px solid #f7e2e9;
+}
+.bg-palettes { display: flex; flex-wrap: wrap; gap: 7px; }
+.swatch {
+  position: relative; width: 32px; height: 32px; border-radius: 50%;
+  border: 2px solid #fff; padding: 0; cursor: pointer;
+  box-shadow: 0 2px 7px rgba(150, 80, 110, 0.25);
+  transition: transform 0.12s ease;
+}
+.swatch:hover { transform: scale(1.1); }
+.swatch span { position: absolute; right: 3px; bottom: 3px; width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid #fff; }
+.swatch.selected { outline: 3px solid var(--pink); outline-offset: 2px; }
+.bg-pattern-row { display: flex; align-items: center; gap: 8px; }
+.bg-pattern-row .field-label { margin: 0; flex: 0 0 auto; }
+.bg-pattern-row .select-input { flex: 1; min-width: 0; }
+
+.style-grid {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 10px;
+  padding: 10px; border-radius: 14px; background: #fff; border: 2px solid #f7e2e9;
+  transition: opacity 0.2s ease;
+}
+.style-grid.is-disabled { opacity: 0.48; }
+.style-grid.is-disabled select, .style-grid.is-disabled input { pointer-events: none; }
+.style-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.style-field .field-label { margin: 0; font-size: 11.5px; }
+.style-field-wide { grid-column: 1 / -1; }
+#decor-text { padding: 9px 12px; font-size: 13px; border-radius: 12px; }
+
+.decor-stickers {
+  display: flex; flex-wrap: wrap; gap: 5px;
+  padding: 8px; border-radius: 14px; background: #fff; border: 2px solid #f7e2e9;
+  max-height: 96px; overflow-y: auto;
+  scrollbar-width: thin;
+}
+.sticker-btn {
+  width: 34px; height: 34px; padding: 0; border: none; border-radius: 10px;
+  background: #fff5f8; font-size: 19px; line-height: 1; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+.sticker-btn:hover { background: #ffe2ec; transform: scale(1.12); }
 
 .editor-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .editor-block {
@@ -871,9 +941,10 @@ body.modal-open { overflow: hidden; }
 
 @media (max-width: 780px) {
   .editor-grid { grid-template-columns: minmax(0, 1fr); }
-  .editor-canvas-wrap { order: 0; }
+  .editor-canvas-wrap { order: 0; position: static; }
   #editor-canvas { width: 260px; }
   .modal-card { padding: 18px 16px 20px; }
+  .style-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (max-width: 700px) {

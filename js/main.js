@@ -57,7 +57,28 @@
   const defaultFrame = () => PB.Frames.builtins[0];
   const frameKey = (f) => (f ? (f.kind || 'custom') + ':' + f.id : '');
   const hasAnyPhoto = () => [...state.shots.a, ...state.shots.b].some(Boolean);
-  const mySide = () => state.side;
+  const activeSlots = () => (state.activeFrame && Array.isArray(state.activeFrame.slots) ? state.activeFrame.slots : []);
+  const sideHasPose = (who, pose) => activeSlots().some((s) => s.who === who && s.pose === pose);
+  // di mode solo, fotomu masuk sisi yang punya kotak (biasanya A; kalau frame cuma punya kotak B, pakai B)
+  function soloSide() {
+    const slots = activeSlots();
+    const a = slots.filter((s) => s.who === 'a').length;
+    const b = slots.filter((s) => s.who === 'b').length;
+    return a === 0 && b > 0 ? 'b' : 'a';
+  }
+  const mySide = () => (state.mode === 'solo' ? soloSide() : state.side);
+  function poseDone(i) {
+    const slots = activeSlots();
+    if (!slots.some((s) => s.pose === i)) return false;
+    if (state.mode === 'solo') {
+      // solo cuma motret satu sisi; sisi lain boleh tetap kosong
+      const side = soloSide();
+      return sideHasPose(side, i) ? !!state.shots[side][i] : true;
+    }
+    const needA = slots.some((s) => s.who === 'a' && s.pose === i);
+    const needB = slots.some((s) => s.who === 'b' && s.pose === i);
+    return (!needA || !!state.shots.a[i]) && (!needB || !!state.shots.b[i]);
+  }
   const currentPoseCount = () => {
     const n = PB.Frames.poseCount(state.activeFrame);
     return Math.max(1, Math.min(MAX_POSES, n || 1));
@@ -442,7 +463,13 @@
         ? 'Selesai! Unduh stripnya, atau ulangi kalau mau lebih lucu.'
         : 'Sesi selesai, tapi belum ada foto yang masuk. Coba lagi ya.';
     } else if (state.mode === 'solo') {
-      txt = 'Mode solo: fotomu masuk kolom A. Ajak pasangan buat isi kolom B bareng.';
+      const soloA = activeSlots().filter((s) => s.who === 'a').length;
+      const soloB = activeSlots().filter((s) => s.who === 'b').length;
+      txt = soloA && soloB
+        ? 'Mode solo: fotomu masuk kolom A. Ajak pasangan buat isi kolom B bareng.'
+        : soloA
+          ? 'Mode solo: fotomu masuk kotak-kotak di frame ini. Ajak pasangan buat foto bareng lewat room ya.'
+          : 'Mode solo: frame ini cuma punya kotak sisi B, jadi fotomu masuk ke sana.';
     } else if (state.role === 'host') {
       txt = state.partner
         ? `Siap! Tekan "Mulai ${currentPoseCount()} Pose" — kamu & ${state.partner.name} bakal hitung mundur bareng.`
@@ -456,10 +483,7 @@
   }
 
   function poseBothDone(i) {
-    const a = !!state.shots.a[i];
-    if (!a) return false;
-    if (state.mode === 'solo') return true;
-    return !!state.shots.b[i];
+    return poseDone(i);
   }
 
   function updateDots() {
@@ -556,7 +580,11 @@
         badge.textContent = 'dari pasangan';
         nm.appendChild(badge);
       }
-      btn.append(c, nm);
+      const poseN = Math.max(1, PB.Frames.poseCount(frame) || 1);
+      const poseBadge = document.createElement('span');
+      poseBadge.className = 'frame-poses';
+      poseBadge.textContent = `${poseN} pose`;
+      btn.append(c, nm, poseBadge);
       btn.addEventListener('click', () => {
         chooseFrame(frame, { broadcast: true }).catch((e) => U.toast('Gagal pilih frame: ' + e.message, 'error'));
       });
@@ -646,9 +674,11 @@
     try {
       const rows = await PB.FrameStore.getAll();
       frames = rows.map((r) => {
-        let slots;
-        try { slots = PB.Frames.normalizeSlots(r.slots); } catch (e) { slots = PB.Frames.defaultSlots(); }
-        return Object.assign({}, r, { kind: 'custom', slots });
+        try { return PB.Frames.normalizeCustomFrame(r); } catch (e) {
+          return PB.Frames.normalizeCustomFrame(Object.assign({}, r, {
+            slots: PB.Frames.defaultSlots(), bgStyle: null, decor: [], radius: 22
+          }));
+        }
       });
     } catch (e) {
       console.warn('[kita-booth] gagal memuat frame custom:', e);
@@ -712,16 +742,20 @@
 
   async function sendCustomFrame(frame) {
     if (state.mode !== 'room' || !state.room || !state.partner) return;
-    if (!frame || !frame.bgBlob) return;
+    if (!frame || (!frame.bgBlob && !Array.isArray(frame.slots))) return;
     const transferId = U.uid(10);
     state.outgoingTransfer = transferId;
     const statusEl = () => $('frame-status');
     try {
-      const dataUrl = await U.blobToDataURL(frame.bgBlob);
-      const comma = dataUrl.indexOf(',');
-      const base64 = comma >= 0 ? dataUrl.slice(comma + 1) : '';
-      if (!base64) throw new Error('Gambar frame kosong');
-      const mime = frame.bgBlob.type || 'image/webp';
+      let base64 = '';
+      let mime = 'image/webp';
+      if (frame.bgBlob) {
+        const dataUrl = await U.blobToDataURL(frame.bgBlob);
+        const comma = dataUrl.indexOf(',');
+        base64 = comma >= 0 ? dataUrl.slice(comma + 1) : '';
+        if (!base64) throw new Error('Gambar frame kosong');
+        mime = frame.bgBlob.type || 'image/webp';
+      }
       const CHUNK = 120000;
       const chunks = Math.max(1, Math.ceil(base64.length / CHUNK));
       if (chunks > 80) throw new Error('Gambar frame terlalu besar buat dikirim otomatis');
@@ -731,6 +765,8 @@
         height: frame.height || PB.Frames.STRIP_H,
         radius: frame.radius ?? 22,
         slots: frame.slots,
+        bgStyle: frame.bgStyle || null,
+        decor: frame.decor || [],
         mime, total: base64.length, chunks
       };
 
@@ -743,7 +779,7 @@
         for (let i = 0; i < chunks && ok; i++) {
           if (state.activeFrame !== frame || state.outgoingTransfer !== transferId) return;
           ok = await state.room.send({ type: 'frame-chunk', transferId, i, data: base64.slice(i * CHUNK, (i + 1) * CHUNK) });
-          if (statusEl()) statusEl().textContent = `Mengirim frame ke pasangan… ${i + 1}/${chunks}${attempt > 1 ? ' (ulang)' : ''}`;
+          if (chunks > 1 && statusEl()) statusEl().textContent = `Mengirim frame ke pasangan… ${i + 1}/${chunks}${attempt > 1 ? ' (ulang)' : ''}`;
         }
         if (ok) {
           await state.room.send({ type: 'frame-end', transferId });
@@ -817,18 +853,20 @@
         let slots;
         try { slots = PB.Frames.normalizeSlots(t.meta.slots); } catch (e) { throw new Error('Slot frame tidak valid'); }
         const mime = /^image\/(png|jpeg|webp)$/.test(t.meta.mime) ? t.meta.mime : 'image/webp';
-        const blob = U.dataURLToBlob(`data:${mime};base64,${base64}`);
-        const frame = {
+        const blob = base64 ? U.dataURLToBlob(`data:${mime};base64,${base64}`) : null;
+        const frame = PB.Frames.normalizeCustomFrame({
           id: t.meta.id || ('rt-' + msg.transferId),
-          kind: 'custom',
           runtime: true,
           name: String(t.meta.name || 'Frame Pasangan').slice(0, 30),
           width: PB.Frames.STRIP_W,
           height: PB.Frames.STRIP_H,
           radius: Number.isFinite(Number(t.meta.radius)) ? Number(t.meta.radius) : 22,
           slots,
-          bgBlob: blob
-        };
+          bgStyle: t.meta.bgStyle,
+          decor: t.meta.decor,
+          bgBlob: blob,
+          mime: blob ? mime : ''
+        });
         state.runtimeFrames.set(frame.id, frame);
         if (state.room) state.room.send({ type: 'frame-ack', transferId: msg.transferId }).catch(() => {});
         applyRemoteFrame(frame);
@@ -942,6 +980,8 @@
   async function runPoseLocal(sid, pose) {
     const side = mySide();
     if (state.shots[side][pose]) return;
+    // sisi ini nggak punya kotak di pose tersebut -> nggak perlu motret
+    if (!sideHasPose(side, pose)) return;
     if (!state.cameraReady || !PB.Camera.isRunning()) {
       throw new Error('Kamera belum siap — pose ini dilewati.');
     }
@@ -984,11 +1024,11 @@
       });
   }
 
-  async function waitPoseDone(sid, pose, needB, timeoutMs) {
+  async function waitPoseDone(sid, pose, needA, needB, timeoutMs) {
     const t0 = performance.now();
     while (performance.now() - t0 < timeoutMs) {
       if (state.cancelFlag || state.sessionId !== sid) return true;
-      const aOk = !!state.shots.a[pose];
+      const aOk = !needA || !!state.shots.a[pose];
       const bOk = !needB || !!state.shots.b[pose];
       if (aOk && bOk) return true;
       await sleep(110);
@@ -1007,21 +1047,26 @@
       updateDots();
       updateStageHint();
 
-      // tentukan apakah pasangan diharapkan ikut pose ini
+      // tentukan sisi mana yang punya kotak di pose ini
       const partnerOnline = state.mode === 'room' && !!state.partner;
-      const needsB = partnerOnline && state.role === 'host';
+      const solo = state.mode === 'solo';
+      const soloSideNow = solo ? soloSide() : null;
+      const needA = solo ? (soloSideNow === 'a' && sideHasPose('a', pose)) : sideHasPose('a', pose);
+      const needB = solo
+        ? (soloSideNow === 'b' && sideHasPose('b', pose))
+        : (partnerOnline && state.role === 'host' && sideHasPose('b', pose));
       if (state.mode === 'room' && partnerOnline) {
-        await state.room.send({ type: 'pose', sessionId: sid, pose, total });
+        await state.room.send({ type: 'pose', sessionId: sid, pose, total, needA, needB });
       }
       launchPose(sid, pose);
 
-      let ok = await waitPoseDone(sid, pose, needsB, 9000);
+      let ok = await waitPoseDone(sid, pose, needA, needB, 9000);
       if (!ok && state.sessionId === sid && !state.cancelFlag) {
         // minta kirim ulang foto pasangan yang belum masuk (kalau pasangan masih online)
-        const stillNeedsB = needsB && !!state.partner && !state.shots.b[pose];
+        const stillNeedsB = needB && !!state.partner && !state.shots.b[pose];
         if (stillNeedsB) {
           await state.room.send({ type: 'need-photo', sessionId: sid, pose, side: 'b' });
-          await waitPoseDone(sid, pose, needsB, 4500);
+          await waitPoseDone(sid, pose, needA, needB, 4500);
         }
       }
       await sleep(450);
@@ -1107,10 +1152,18 @@
       return;
     }
     if (state.mode === 'room') {
-      const slots = state.activeFrame && Array.isArray(state.activeFrame.slots) ? state.activeFrame.slots : [];
+      const slots = activeSlots();
       const anyMissing = slots.some((s) => !state.shots[s.who] || !state.shots[s.who][s.pose]);
       if (anyMissing) {
         U.toast('Sesi selesai! Ada foto yang belum masuk — slotnya ditandai di strip.', 'info', 4600);
+        return;
+      }
+    }
+    if (state.mode === 'solo') {
+      const solo = soloSide();
+      const anyMissing = activeSlots().some((s) => s.who === solo && !state.shots[solo][s.pose]);
+      if (anyMissing) {
+        U.toast('Sesi selesai! Ada kotak yang belum kebagian foto — coba ulangi ya.', 'info', 4200);
         return;
       }
     }

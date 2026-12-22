@@ -3,10 +3,15 @@
  * Semua frame (bawaan maupun custom) pakai skema yang sama:
  *   { id, name, kind, width, height, radius, slots[], drawBg? / bgBlob? , dateStyle? }
  *
- * slots = kotak foto fleksibel (1..16 kotak, maks 8 pose per sisi):
+ *   slots = kotak foto fleksibel (1..16 kotak, maks 8 pose per sisi):
  *   who: 'a' = pembuat room (kolom kiri), 'b' = pasangan (kolom kanan)
  *   pose: 0..(MAX_POSES-1), tiap sisi dinomori rapat 0,1,2,... (A1, A2, ... / B1, B2, ...)
- *   x, y, w, h = koordinat ternormalisasi (0..1) terhadap ukuran strip.
+ *   x, y, w, h = koordinat ternormalisasi (0..1) terhadap ukuran strip
+ *   shape: 'round' | 'rect' | 'circle' | 'heart', fit: 'cover' | 'contain'
+ *   filter: id dari PHOTO_FILTERS, borderWidth, borderColor, shadow
+ *   bgStyle: { palette, pattern } buat latar bawaan tanpa upload gambar
+ *   decor: [{ type:'sticker'|'text', text, x, y, size, rot, color, font }]
+ *   date: { font, size, color } -> dateStyle klasik buat stempel tanggal
  *
  * Frame bawaan tetap 8 kotak (4 pose x 2 orang). Frame custom boleh punya
  * jumlah kotak berapa aja (dihapus/ditambah di editor); sesi foto mengikuti
@@ -28,6 +33,125 @@
   const SLOT_H = 616;
   const MAX_POSES = 8;
   const MAX_SLOTS = MAX_POSES * 2;
+  const MAX_DECOR = 40;
+  const SLOT_SHAPES = ['round', 'rect', 'circle', 'heart'];
+  const SLOT_FITS = ['cover', 'contain'];
+
+  // Latar bawaan (tanpa upload gambar): palet gradasi + pola.
+  const BG_PALETTES = [
+    { id: 'blush', label: 'Pink Manis', from: '#ffe4ee', to: '#fff2e2', accent: '#ff9fbd' },
+    { id: 'peach', label: 'Peach', from: '#ffe0cf', to: '#fff1df', accent: '#ff9e7a' },
+    { id: 'lavender', label: 'Lavender', from: '#e6dcff', to: '#ffe6f6', accent: '#a88bff' },
+    { id: 'mint', label: 'Mint', from: '#d9f5ea', to: '#e9f8ff', accent: '#58c9a3' },
+    { id: 'sky', label: 'Biru Langit', from: '#d8ebff', to: '#f1e4ff', accent: '#7fb2ff' },
+    { id: 'butter', label: 'Kuning Mentega', from: '#fff0c2', to: '#ffe3e6', accent: '#f5b942' },
+    { id: 'cream', label: 'Krem Klasik', from: '#fffaf0', to: '#f6e8d8', accent: '#d9b38c' },
+    { id: 'mono', label: 'Malam Elegan', from: '#2e2833', to: '#5b4756', accent: '#ffd7e3' }
+  ];
+  const BG_PATTERNS = [
+    { id: 'none', label: 'Polos' },
+    { id: 'dots', label: 'Polkadot' },
+    { id: 'stripes', label: 'Garis Miring' },
+    { id: 'gingham', label: 'Gingham' },
+    { id: 'grid', label: 'Garis Kotak' },
+    { id: 'stars', label: 'Bintang' },
+    { id: 'hearts', label: 'Hati' },
+    { id: 'confetti', label: 'Confetti' }
+  ];
+  const DECOR_FONTS = [
+    { id: 'pacifico', label: 'Pacifico (script)', css: '400 {size}px Pacifico, cursive' },
+    { id: 'quicksand', label: 'Quicksand (bulat)', css: '700 {size}px Quicksand, "Segoe UI", sans-serif' },
+    { id: 'playfair', label: 'Playfair (italic)', css: 'italic 600 {size}px "Playfair Display", Georgia, serif' },
+    { id: 'playfair-bold', label: 'Playfair (tebal)', css: '600 {size}px "Playfair Display", Georgia, serif' },
+    { id: 'bungee', label: 'Bungee (display)', css: '400 {size}px Bungee, "Arial Black", sans-serif' },
+    { id: 'mono', label: 'Space Mono', css: '700 {size}px "Space Mono", monospace' }
+  ];
+  const DECOR_STICKERS = ['❤️', '💕', '💖', '💘', '💝', '✨', '⭐', '🌟', '🌸', '🌺', '🌷', '🌻', '🍓', '🍒', '🎀', '🎂', '🧸', '🐰', '🐻', '🐱', '☁️', '🌙', '🦋', '🍀', '👑', '💍', '💌', '🎵'];
+  const PHOTO_FILTERS = [
+    { id: 'none', label: 'Normal' },
+    { id: 'bw', label: 'Hitam Putih' },
+    { id: 'warm', label: 'Warm' },
+    { id: 'cool', label: 'Cool' },
+    { id: 'pink', label: 'Soft Pink' },
+    { id: 'vintage', label: 'Vintage' },
+    { id: 'fade', label: 'Faded' },
+    { id: 'vivid', label: 'Vivid' }
+  ];
+
+  function normalizeBgStyle(raw) {
+    const r = raw && typeof raw === 'object' ? raw : {};
+    const palette = BG_PALETTES.some((p) => p.id === r.palette) ? r.palette : 'blush';
+    const pattern = BG_PATTERNS.some((p) => p.id === r.pattern) ? r.pattern : 'dots';
+    return { palette, pattern };
+  }
+
+  function normalizePhotoStyle(raw) {
+    const r = raw && typeof raw === 'object' ? raw : {};
+    const radius = Number(r.radius);
+    const borderWidth = Number(r.borderWidth);
+    const borderColor = /^#[0-9a-fA-F]{6}$/.test(String(r.borderColor || '')) ? String(r.borderColor).toLowerCase() : '#ffffff';
+    return {
+      radius: Number.isFinite(radius) ? U.clamp(radius, 0, 90) : 22,
+      borderWidth: Number.isFinite(borderWidth) ? U.clamp(borderWidth, 0, 40) : 0,
+      borderColor,
+      shadow: !!r.shadow
+    };
+  }
+
+  function normalizeDecor(raw) {
+    if (!Array.isArray(raw)) return [];
+    const out = [];
+    for (const d of raw) {
+      if (out.length >= MAX_DECOR) break;
+      if (!d || typeof d !== 'object') continue;
+      const type = d.type === 'sticker' ? 'sticker' : (d.type === 'text' ? 'text' : null);
+      if (!type) continue;
+      const text = String(d.text == null ? '' : d.text).trim().slice(0, 60);
+      if (!text) continue;
+      const x = Number(d.x), y = Number(d.y);
+      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+      const size = Number(d.size), rot = Number(d.rot);
+      const color = /^#[0-9a-fA-F]{6}$/.test(String(d.color || '')) ? String(d.color).toLowerCase() : '#ff4f86';
+      const font = DECOR_FONTS.some((f) => f.id === d.font) ? d.font : 'pacifico';
+      out.push({
+        type, text,
+        x: U.clamp(x, 0, 1), y: U.clamp(y, 0, 1),
+        size: Number.isFinite(size) ? U.clamp(size, 16, 420) : 96,
+        rot: Number.isFinite(rot) ? U.clamp(rot, -180, 180) : 0,
+        color, font
+      });
+    }
+    return out;
+  }
+
+  function fontCss(id, size) {
+    const f = DECOR_FONTS.find((x) => x.id === id) || DECOR_FONTS[0];
+    return f.css.replace('{size}', Math.max(1, Math.round(size)) + 'px');
+  }
+
+  // Stempel tanggal frame custom: { font, size, color } -> dateStyle klasik buat strip.
+  function normalizeDate(raw) {
+    const r = raw && typeof raw === 'object' ? raw : {};
+    const font = DECOR_FONTS.some((f) => f.id === r.font) ? r.font : 'quicksand';
+    const size = Number(r.size);
+    const color = /^#[0-9a-fA-F]{6}$/.test(String(r.color || '')) ? String(r.color).toLowerCase() : '#6b5560';
+    return { font, size: Number.isFinite(size) ? U.clamp(size, 16, 90) : 34, color };
+  }
+
+  function dateStyleFrom(raw) {
+    const d = normalizeDate(raw);
+    const f = DECOR_FONTS.find((x) => x.id === d.font) || DECOR_FONTS[0];
+    const m = /^((?:italic\s+)?\d+)\s+\{size\}px\s+(.*)$/.exec(f.css);
+    const parts = (m ? m[1] : '600').split(/\s+/);
+    const italic = parts[0] === 'italic';
+    return {
+      family: m ? m[2] : 'Quicksand, sans-serif',
+      weight: italic ? parts[1] : parts[0],
+      style: italic ? 'italic' : '',
+      size: d.size,
+      color: d.color
+    };
+  }
 
   function defaultSlots() {
     const slots = [];
@@ -74,6 +198,43 @@
     return max + 1;
   }
 
+  // Jumlah pose yang punya kotak di satu sisi (0 kalau sisi itu kosong).
+  function sidePoseCount(frame, who) {
+    if (!frame || !Array.isArray(frame.slots)) return 0;
+    let max = -1;
+    for (const s of frame.slots) {
+      if (!s || s.who !== who) continue;
+      const p = parseInt(s.pose, 10);
+      if (Number.isInteger(p) && p > max) max = p;
+    }
+    return max + 1;
+  }
+
+  // Layout cepat N pose (N baris x 2 kolom, A kiri / B kanan), rapi di tengah strip.
+  function layoutPreset(n) {
+    n = Math.max(1, Math.min(MAX_POSES, parseInt(n, 10) || 4));
+    const top = 96, bottom = 2608, gap = 20, maxW = 462, maxH = 616;
+    const regionH = bottom - top;
+    let h = Math.min(maxH, (regionH - (n - 1) * gap) / n);
+    let w = Math.min(maxW, h * 0.75);
+    h = Math.min(h, w / 0.75);
+    const totalH = n * h + (n - 1) * gap;
+    const startY = top + (regionH - totalH) / 2;
+    const startX = (STRIP_W - (2 * w + gap)) / 2;
+    const slots = [];
+    for (const who of ['a', 'b']) {
+      for (let pose = 0; pose < n; pose++) {
+        const x = who === 'a' ? startX : startX + w + gap;
+        const y = startY + pose * (h + gap);
+        slots.push({
+          who, pose,
+          x: x / STRIP_W, y: y / STRIP_H, w: w / STRIP_W, h: h / STRIP_H
+        });
+      }
+    }
+    return slots;
+  }
+
   function normalizeSlots(raw) {
     if (!Array.isArray(raw) || raw.length < 1) throw new Error('Slot frame harus minimal 1 kotak foto');
     if (raw.length > MAX_SLOTS) throw new Error(`Slot frame maksimal ${MAX_SLOTS} kotak`);
@@ -89,7 +250,19 @@
       const x = Number(s.x), y = Number(s.y), w = Number(s.w), h = Number(s.h);
       if (![x, y, w, h].every(Number.isFinite)) throw new Error('Koordinat slot tidak valid');
       const ww = U.clamp(w, 0.04, 1), hh = U.clamp(h, 0.03, 1);
-      return { who, pose, x: U.clamp(x, 0, 1 - ww), y: U.clamp(y, 0, 1 - hh), w: ww, h: hh };
+      const shape = SLOT_SHAPES.includes(s.shape) ? s.shape : 'round';
+      const fit = SLOT_FITS.includes(s.fit) ? s.fit : 'cover';
+      const filter = PHOTO_FILTERS.some((f) => f.id === s.filter) ? s.filter : 'none';
+      const borderWidth = Number(s.borderWidth);
+      const borderColor = /^#[0-9a-fA-F]{6}$/.test(String(s.borderColor || '')) ? String(s.borderColor).toLowerCase() : '#ffffff';
+      return {
+        who, pose,
+        x: U.clamp(x, 0, 1 - ww), y: U.clamp(y, 0, 1 - hh), w: ww, h: hh,
+        shape, fit, filter,
+        borderWidth: Number.isFinite(borderWidth) ? U.clamp(borderWidth, 0, 40) : 0,
+        borderColor,
+        shadow: !!s.shadow
+      };
     });
     return compactPoses(out);
   }
@@ -655,15 +828,46 @@
     })
   ];
 
+  // Normalisasi lengkap frame custom (dipakai store, impor, dan pesan dari pasangan).
+  function normalizeCustomFrame(raw) {
+    if (!raw || typeof raw !== 'object') throw new Error('Data frame tidak valid');
+    return Object.assign({}, raw, {
+      kind: 'custom',
+      radius: normalizePhotoStyle(raw).radius,
+      slots: normalizeSlots(raw.slots),
+      bgStyle: normalizeBgStyle(raw.bgStyle),
+      decor: normalizeDecor(raw.decor),
+      date: normalizeDate(raw.date),
+      dateStyle: dateStyleFrom(raw.date)
+    });
+  }
+
   PB.Frames = {
     builtins,
     defaultSlots,
     labelForSlot,
     normalizeSlots,
+    normalizeCustomFrame,
     compactPoses,
     poseCount,
+    sidePoseCount,
+    layoutPreset,
+    normalizeBgStyle,
+    normalizePhotoStyle,
+    normalizeDecor,
+    normalizeDate,
+    dateStyleFrom,
+    fontCss,
     MAX_POSES,
     MAX_SLOTS,
+    MAX_DECOR,
+    SLOT_SHAPES,
+    SLOT_FITS,
+    BG_PALETTES,
+    BG_PATTERNS,
+    DECOR_FONTS,
+    DECOR_STICKERS,
+    PHOTO_FILTERS,
     STRIP_W,
     STRIP_H,
     COL_X,
