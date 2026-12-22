@@ -79,7 +79,8 @@
     { id: 'y2k', label: '💿 Y2K & Retro' },
     { id: 'nature', label: '🌿 Alam & Segar' },
     { id: 'dark', label: '🌙 Elegan Gelap' },
-    { id: 'minimal', label: '🤍 Minimal & Polos' }
+    { id: 'minimal', label: '🤍 Minimal & Polos' },
+    { id: 'season', label: '🎉 Musiman & Hari Besar' }
   ];
   const DECOR_FONTS = [
     { id: 'pacifico', label: 'Pacifico (script)', css: '400 {size}px Pacifico, cursive' },
@@ -582,6 +583,92 @@
       decor: [
         { type: 'sticker', text: '◻️', x: 0.5, y: 0.032, size: 44, rot: 0 }
       ]
+    }),
+
+    /* ---------- 🎉 Musiman & Hari Besar ---------- */
+    tpl('valentine', 'Valentine', 'season', 4, {
+      bgStyle: { palette: 'rose', pattern: 'hearts' }, radius: 28,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'pink' },
+      date: { font: 'playfair', size: 32, color: '#b3244c' },
+      caption: { text: 'be my valentine 💝', font: 'playfair', size: 32, color: '#b3244c' },
+      decor: trio('💝', '💘', { cs: 62, ss: 42, rot: 14 })
+    }),
+    tpl('christmas', 'Merry Christmas', 'season', 4, {
+      bgStyle: { palette: 'forest', pattern: 'stars' }, radius: 24,
+      slot: { shape: 'round', borderWidth: 8, borderColor: '#ffffff', shadow: true, filter: 'warm' },
+      date: { font: 'pacifico', size: 30, color: '#1f6b45' },
+      caption: { text: 'merry christmas 🎄', font: 'pacifico', size: 30, color: '#1f6b45' },
+      decor: trio('🎄', '❄️', { cs: 62, ss: 42, rot: 8 })
+    }),
+    tpl('halloween', 'Spooky Cute', 'season', 4, {
+      bgStyle: { palette: 'neon', pattern: 'checker' }, radius: 22,
+      slot: { shape: 'round', borderWidth: 8, borderColor: '#ff9f43', shadow: true, filter: 'vivid' },
+      date: { font: 'bungee', size: 26, color: '#ffb347' },
+      caption: { text: 'spooky season 👻', font: 'quicksand', size: 30, color: '#ffb347' },
+      decor: trio('🎃', '👻', { cs: 62, ss: 42, rot: 12 })
+    }),
+    tpl('new-year', 'Happy New Year', 'season', 4, {
+      bgStyle: { palette: 'neon', pattern: 'confetti' }, radius: 24,
+      slot: { shape: 'round', borderWidth: 8, borderColor: '#ffd166', shadow: true, filter: 'vivid' },
+      date: { font: 'bungee', size: 26, color: '#ffd166' },
+      caption: { text: 'happy new year 🎆', font: 'bungee', size: 28, color: '#ffd166' },
+      decor: trio('🎆', '🥂', { cs: 60, ss: 42, rot: 12 })
+    }),
+    tpl('birthday', 'Happy Birthday', 'season', 4, {
+      bgStyle: { palette: 'candy', pattern: 'confetti' }, radius: 34,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'vivid' },
+      date: { font: 'pacifico', size: 32, color: '#c048a8' },
+      caption: { text: 'happy birthday 🎂', font: 'pacifico', size: 32, color: '#c048a8' },
+      decor: trio('🎂', '🎈', { cs: 62, ss: 42, rot: 12 })
+    }),
+    tpl('graduation', 'Congrats Graduate', 'season', 4, {
+      bgStyle: { palette: 'cream', pattern: 'none' }, radius: 20,
+      slot: { shape: 'round', borderWidth: 8, borderColor: '#ffffff', shadow: true, filter: 'fade' },
+      date: { font: 'playfair', size: 30, color: '#4a4a6a' },
+      caption: { text: 'congrats, graduate! 🎓', font: 'playfair', size: 30, color: '#4a4a6a' },
+      decor: trio('🎓', '📜', { cs: 58, ss: 42, rot: 10 })
+    }),
+    tpl('lunar', 'Lunar New Year', 'season', 4, {
+      bgStyle: { palette: 'rose', pattern: 'none' }, radius: 22,
+      slot: { shape: 'round', borderWidth: 8, borderColor: '#ffd166', shadow: true, filter: 'warm' },
+      date: { font: 'playfair-bold', size: 30, color: '#a8232f' },
+      caption: { text: 'gong xi fa cai 🧧', font: 'playfair', size: 30, color: '#a8232f' },
+      decor: trio('🧧', '🏮', { cs: 60, ss: 42, rot: 10 })
+    }),
+    tpl('lebaran', 'Selamat Lebaran', 'season', 4, {
+      bgStyle: { palette: 'mint', pattern: 'stars' }, radius: 30,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'fade' },
+      date: { font: 'playfair', size: 30, color: '#237a5e' },
+      caption: { text: 'mohon maaf lahir & batin 🌙', font: 'playfair', size: 28, color: '#237a5e' },
+      decor: trio('🌙', '✨', { cs: 58, ss: 40, rot: 8 })
+    }),
+    tpl('anniversary', 'Happy Anniversary', 'season', 4, {
+      bgStyle: { palette: 'peach', pattern: 'hearts' }, radius: 30,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'warm' },
+      date: { font: 'playfair', size: 32, color: '#b0562f' },
+      caption: { text: 'happy anniversary 💍', font: 'playfair', size: 30, color: '#b0562f' },
+      decor: trio('💍', '🥂', { cs: 58, ss: 42, rot: 10 })
+    }),
+    tpl('summer', 'Summer Vibes', 'season', 4, {
+      bgStyle: { palette: 'ocean', pattern: 'stripes' }, radius: 28,
+      slot: { shape: 'round', borderWidth: 8, borderColor: '#ffffff', shadow: true, filter: 'vivid' },
+      date: { font: 'quicksand', size: 30, color: '#1f6f9c' },
+      caption: { text: 'hello summer 🏖️', font: 'quicksand', size: 30, color: '#1f6f9c' },
+      decor: trio('🏖️', '🌴', { cs: 58, ss: 42, rot: 10 })
+    }),
+    tpl('autumn', 'Autumn Cozy', 'season', 4, {
+      bgStyle: { palette: 'cocoa', pattern: 'checker' }, radius: 26,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#fff8ee', shadow: true, filter: 'warm' },
+      date: { font: 'playfair', size: 30, color: '#6b4f38' },
+      caption: { text: 'cozy autumn 🍁', font: 'playfair', size: 30, color: '#6b4f38' },
+      decor: trio('🍁', '🍂', { cs: 60, ss: 42, rot: 14 })
+    }),
+    tpl('winter', 'Winter Cozy', 'season', 4, {
+      bgStyle: { palette: 'sky', pattern: 'dots' }, radius: 32,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'cool' },
+      date: { font: 'quicksand', size: 30, color: '#3d6aa0' },
+      caption: { text: 'winter with you ⛄', font: 'quicksand', size: 30, color: '#3d6aa0' },
+      decor: trio('⛄', '❄️', { cs: 60, ss: 42, rot: 10 })
     })
   ];
 
