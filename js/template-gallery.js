@@ -18,12 +18,8 @@
     if (st.cat !== 'all' && tpl.cat !== st.cat) return false;
     let q = st.q.trim().toLowerCase();
     if (!q) return true;
-    // "2 pose" / "3 pose" -> filter jumlah pose persis
-    const pm = /\b([1-8])\s*pose\b/.exec(q);
-    if (pm) {
-      if (tpl.poses !== parseInt(pm[1], 10)) return false;
-      q = q.replace(pm[0], ' ').trim();
-    }
+    // semua frame 3 pose — kata "pose" di pencarian cuma diabaikan
+    q = q.replace(/\b[1-8]?\s*pose\b/g, ' ').trim();
     if (!q) return true;
     const hay = [tpl.name, tpl.cat, (tpl.caption && tpl.caption.text) || '', (tpl.decor || []).map((d) => d.text).join(' ')].join(' ').toLowerCase();
     return q.split(/\s+/).every((w) => hay.includes(w));
@@ -102,7 +98,7 @@
         btn.type = 'button';
         btn.className = 'tpl-card';
         btn.dataset.template = tpl.id;
-        btn.title = 'Pakai template ' + tpl.name + ' (' + tpl.poses + ' pose)';
+        btn.title = 'Pakai template ' + tpl.name + ' (3 pose)';
         const c = document.createElement('canvas');
         c.width = 108; c.height = 270;
         c.className = 'tpl-thumb';
@@ -111,7 +107,7 @@
         nm.textContent = tpl.name;
         const poseEl = document.createElement('span');
         poseEl.className = 'tpl-poses';
-        poseEl.textContent = tpl.poses + ' pose';
+        poseEl.textContent = '3 pose';
         btn.append(c, nm, poseEl);
         elGrid.appendChild(btn);
         fillThumb(c, tpl);

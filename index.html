@@ -50,7 +50,7 @@
           <span class="preview-tape tape-a"></span>
           <span class="preview-tape tape-b"></span>
           <canvas id="lobby-preview-canvas" width="324" height="810"></canvas>
-          <p class="preview-caption">4 frame bawaan · 90 template · tinggal pilih</p>
+          <p class="preview-caption">4 frame bawaan · 90 template · semua 3 pose · tinggal pilih</p>
         </div>
       </div>
 
@@ -95,34 +95,17 @@
         <!-- Preview -->
         <aside class="framepage-preview">
           <div class="card preview-card">
-            <div class="pv-tabs" role="tablist" aria-label="Jenis preview">
-              <button id="tab-pv-hasil" class="pv-tab selected" type="button" role="tab" aria-selected="true">Hasil Strip</button>
-              <button id="tab-pv-saat" class="pv-tab" type="button" role="tab" aria-selected="false">Saat Foto 📷</button>
-            </div>
             <h2 id="pv-name">—</h2>
             <p id="pv-meta" class="hint"></p>
 
-            <div id="pv-hasil" class="pv-pane">
-              <div class="strip-holder pv-holder">
-                <canvas id="preview-strip-canvas" width="432" height="1080" aria-label="Preview hasil strip"></canvas>
-              </div>
-              <p class="hint center">Begini kira-kira hasil akhirnya (foto dummy).</p>
+            <div class="pv-labels" aria-hidden="true">
+              <span class="pv-label a"><b>A</b> kamu</span>
+              <span class="pv-label b"><b>B</b> pasangan</span>
             </div>
-
-            <div id="pv-saat" class="pv-pane hidden">
-              <div class="pv-cam">
-                <canvas id="preview-cam-canvas" width="360" height="480" aria-label="Preview panduan saat foto"></canvas>
-                <div class="pv-cam-label">Posisikan dirimu di kotak panduan ini</div>
-                <div class="pv-countdown">5</div>
-              </div>
-              <p class="hint center">Kotak panduan ini yang kamu lihat pas sesi foto (countdown 5 detik, selalu di tengah).</p>
+            <div class="strip-holder pv-holder">
+              <canvas id="preview-strip-canvas" width="432" height="1080" aria-label="Preview hasil strip"></canvas>
             </div>
-
-            <div class="pose-picker" id="pose-picker" aria-label="Jumlah foto per strip">
-              <span class="field-label">Berapa foto?</span>
-              <div class="pose-opts" id="pose-opts"></div>
-              <p id="pose-hint" class="hint small"></p>
-            </div>
+            <p class="hint center">Kolom <b>A</b> = foto kamu, kolom <b>B</b> = foto pasangan. Semua frame 3 pose.</p>
 
             <button id="btn-to-photo" class="btn primary big full" type="button" disabled>Lanjut Foto →</button>
             <p id="pv-wait" class="hint center hidden">Tunggu pasangan masuk dulu ya…</p>

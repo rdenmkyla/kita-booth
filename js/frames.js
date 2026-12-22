@@ -136,13 +136,15 @@
     return POSE_IDEAS[(h >>> 0) % POSE_IDEAS.length];
   }
 
-  // Varian jumlah pose buat template & frame bawaan: dipakai picker "berapa foto" di halaman Pilih Frame.
-  // Range resmi 1..6 pose (aman buat strip 1080x2700 & sesi berdua).
-  const POSE_OPTIONS = [1, 2, 3, 4, 5, 6];
+  // Semua frame sekarang FIX 3 pose × 2 kolom (simetris, rapi di tengah strip 1080x2700).
+  // Picker "berapa foto" sudah dicabut — tidak ada lagi varian jumlah pose.
+  const POSE_OPTIONS = [3];
+  const FIXED_POSES = 3;
 
   function buildFrameWithPoses(frame, poses) {
     // Bangun ulang frame dengan jumlah pose baru, mempertahankan gaya kotak & dekor asli.
-    const n = Math.max(1, Math.min(6, parseInt(poses, 10) || 4));
+    // (dipakai internal buat normalisasi ke 3 pose; argumen poses diabaikan demi konsistensi)
+    const n = FIXED_POSES;
     const styleKeys = ['shape', 'fit', 'filter', 'crop', 'borderWidth', 'borderColor', 'shadow'];
     const styleOf = (who, pose) => {
       const old = (frame.slots || []).find((s) => s.who === who && pose < frame.slots.length && s.pose === pose) ||
@@ -1644,12 +1646,10 @@
   }
 
   // Susun data template jadi frame custom (latar bawaan + kotak bergaya + hiasan + caption).
-  // opts.poses: paksa jumlah pose (1..6) — inilah satu-satunya "custom" frame di UI baru.
+  // Semua template FIX 3 pose — opts.poses diabaikan (kompatibilitas pesan lama).
   function buildTemplateFrame(tpl, opts = {}) {
-    const forced = opts.poses != null ? parseInt(opts.poses, 10) : null;
-    const n = Number.isInteger(forced) && forced >= 1 && forced <= 6
-      ? forced
-      : Math.max(1, Math.min(MAX_POSES, parseInt(tpl.poses, 10) || 4));
+    void opts;
+    const n = FIXED_POSES;
     const base = tpl.slot || {};
     const slots = layoutPreset(n, tpl.layoutOpts || {}).map((s) => Object.assign({
       shape: 'round', fit: 'cover', filter: 'none', crop: 'center', borderWidth: 0, borderColor: '#ffffff', shadow: false
@@ -1690,6 +1690,7 @@
     buildTemplateFrame,
     buildFrameWithPoses,
     POSE_OPTIONS,
+    FIXED_POSES,
     fontCss,
     MAX_POSES,
     MAX_SLOTS,

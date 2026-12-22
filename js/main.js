@@ -1,6 +1,6 @@
 /*
  * kita·booth — alur utama (ramping):
- * lobby -> pilih frame (preview hasil + saat foto, jumlah pose 1..6) -> sesi foto
+ * lobby -> pilih frame (preview strip + label kolom A/B, semua frame 3 pose) -> sesi foto
  * (overlay tengah, countdown 5 detik, retake 1 pose) -> strip -> unduh/bagikan PNG.
  */
 (function () {
@@ -11,6 +11,7 @@
   const $ = (id) => document.getElementById(id);
   const sleep = U.sleep;
   const MAX_POSES = PB.Frames.MAX_POSES || 8;
+  const FIXED_POSES = PB.Frames.FIXED_POSES || 3; // semua frame 3 pose (picker jumlah foto dicabut)
   const COUNTDOWN_SEC = 5; // selalu 5 detik buat semua pose & kedua sisi
   const emptyShots = () => ({ a: new Array(MAX_POSES).fill(null), b: new Array(MAX_POSES).fill(null) });
 
@@ -39,8 +40,7 @@
     poseRunning: null,
     sessionPoses: 0,
     shots: emptyShots(),
-    poseOption: 0,       // jumlah pose terpilih di halaman Pilih Frame (0 = bawaan frame)
-    pvTab: 'hasil',      // 'hasil' | 'saat'
+    poseOption: FIXED_POSES, // selalu 3 (kompatibilitas state lama)
     retakeSel: null,     // { who, pose } kotak yang dipilih buat diulang
     retakeMode: false,
     retakeId: null,
@@ -259,7 +259,7 @@
     const canvas = $('lobby-preview-canvas');
     if (!canvas) return;
     try {
-      await PB.Strip.render(canvas, defaultFrame(), emptyShots(), { dateOn: true });
+      await PB.Strip.render(canvas, frameForPoses(defaultFrame()), emptyShots(), { dateOn: true });
     } catch (e) { /* diam */ }
   }
 
@@ -416,7 +416,7 @@
     state.retakeMode = false;
     state.retakeId = null;
     state.soloBothStep = 'a';
-    state.poseOption = 0;
+    state.poseOption = FIXED_POSES;
     state.runtimeFrames.clear();
     state.incomingTransfers.clear();
     state.frameAckWaiters.clear();
@@ -439,10 +439,10 @@
       if (txt) txt.textContent = U.formatCode(code);
     }
 
-    // kalau tadi di lobby kamu sempat simpan & pilih frame custom, pakai itu
+    // kalau tadi di lobby kamu sempat simpan & pilih frame custom, pakai itu (dinormalisasi ke 3 pose)
     const preferred = state.preferredFrameId ? state.customFrames.find((f) => f.id === state.preferredFrameId) : null;
-    state.activeFrame = preferred || defaultFrame();
-    state.poseOption = PB.Frames.poseCount(state.activeFrame) || 4;
+    state.activeFrame = frameForPoses(preferred || defaultFrame());
+    state.poseOption = FIXED_POSES;
     const dateToggle = $('toggle-date-frame');
     if (dateToggle) dateToggle.checked = state.dateOn;
     const soloBothRow = $('solo-both-row-frame');
@@ -506,7 +506,7 @@
     state.retakeSel = null;
     state.retakeMode = false;
     state.retakeId = null;
-    state.poseOption = 0;
+    state.poseOption = FIXED_POSES;
     state.phase = 'idle';
     clearTimeout(state.syncTimer);
     state.syncTimer = null;
@@ -529,8 +529,8 @@
 
     state.shots = emptyShots();
     state.poseIndex = -1;
-    state.poseOption = 0;
-    state.activeFrame = defaultFrame();
+    state.poseOption = FIXED_POSES;
+    state.activeFrame = frameForPoses(defaultFrame());
     setFrameStatus('');
     setBusy(false);
     PB.Camera.stop();
@@ -775,12 +775,12 @@
 
   function galleryItems() {
     const builtins = PB.Frames.builtins.map((f) => ({
-      id: f.id, name: f.name, cat: 'builtin', poses: PB.Frames.poseCount(f) || 4,
+      id: f.id, name: f.name, cat: 'builtin', poses: FIXED_POSES,
       builtin: true, frame: f
     }));
     // frame custom lama (dari IndexedDB) tetap bisa dipilih, masuk kategori Bawaan & urutan akhir
     const customs = (state.customFrames || []).map((f) => ({
-      id: f.id, name: f.name, cat: fcustCat(f), poses: PB.Frames.poseCount(f) || 4,
+      id: f.id, name: f.name, cat: fcustCat(f), poses: FIXED_POSES,
       frame: f
     }));
     return [...builtins, ...customs];
@@ -799,16 +799,16 @@
     if (item.builtin && item.frame) return item.frame;
     if (item.frame) return item.frame;
     const tpl = PB.Frames.TEMPLATES.find((t) => t.id === item.id);
-    if (tpl) return PB.Frames.buildTemplateFrame(tpl, { poses: state.poseOption || tpl.poses });
+    if (tpl) return PB.Frames.buildTemplateFrame(tpl);
     return null;
   }
 
-  // Frame yang benar-benar dipakai sesi: aktif + jumlah pose terpilih (1..6).
-  function frameForPoses(frame, poses) {
+  // Frame sesi selalu 3 pose: normalisasi varian lama (mis. bawaan 4 kotak / template 2 pose)
+  // ke layout simetris 3 pose, mempertahankan gaya latar & dekor aslinya.
+  function frameForPoses(frame) {
     if (!frame) return null;
-    const n = Math.max(1, Math.min(6, parseInt(poses, 10) || PB.Frames.poseCount(frame) || 4));
-    if (PB.Frames.poseCount(frame) === n) return frame;
-    return PB.Frames.buildFrameWithPoses(frame, n);
+    if (PB.Frames.poseCount(frame) === FIXED_POSES) return frame;
+    return PB.Frames.buildFrameWithPoses(frame, FIXED_POSES);
   }
 
   function selectedGalleryItem() {
@@ -872,32 +872,28 @@
     }
     const base = item.builtin && item.frame ? item.frame : (item.frame || null);
     if (base) {
-      // bawaan / custom lama: pakai frame aslinya dengan jumlah pose terpilih
-      const poses = state.poseOption || PB.Frames.poseCount(base) || 4;
-      const frame = frameForPoses(base, poses);
+      // bawaan / custom lama: pakai frame aslinya yang dinormalisasi ke 3 pose
+      const frame = frameForPoses(base);
       await chooseFrame(frame, { broadcast: true });
       return;
     }
     const tpl = PB.Frames.TEMPLATES.find((t) => t.id === item.id);
     if (!tpl) return;
-    await applyTemplateFromRoom(tpl, { poses: state.poseOption || tpl.poses });
+    await applyTemplateFromRoom(tpl);
   }
 
   async function renderFramePreview() {
     const canvas = $('preview-strip-canvas');
-    const camCanvas = $('preview-cam-canvas');
     const nameEl = $('pv-name');
     const metaEl = $('pv-meta');
     const frame = state.activeFrame;
     if (!frame) return;
     const seq = ++state.previewSeq;
-    const poses = currentPoseCount();
     if (nameEl) nameEl.textContent = frame.name;
     const catLabel = frame.kind === 'builtin' ? 'Frame Bawaan'
       : (String(frame.id || '').startsWith('tpl-') ? 'Template' : 'Frame Tersimpan');
-    if (metaEl) metaEl.textContent = `${catLabel} · ${poses} pose · ${frame.slots.length} kotak foto · kolom kiri = kamu, kanan = pasangan`;
-    renderPoseOptions();
-    // preview hasil strip (foto dummy)
+    if (metaEl) metaEl.textContent = `${catLabel} · 3 pose · 6 kotak foto`;
+    // preview hasil strip (foto dummy) — kolom kiri A = kamu, kanan B = pasangan (label di atas canvas)
     if (canvas) {
       try {
         await PB.Strip.render(canvas, frame, previewShots(frame), {
@@ -907,74 +903,8 @@
       } catch (e) { /* diam */ }
     }
     if (seq !== state.previewSeq) return;
-    // preview saat foto: kotak panduan punyamu + angka 5
-    if (camCanvas) {
-      try {
-        const ctx = camCanvas.getContext('2d');
-        ctx.clearRect(0, 0, camCanvas.width, camCanvas.height);
-        const grad = ctx.createLinearGradient(0, 0, camCanvas.width, camCanvas.height);
-        grad.addColorStop(0, '#ffe0ec'); grad.addColorStop(1, '#e6e0ff');
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, camCanvas.width, camCanvas.height);
-        const side = state.mode === 'room' && state.role === 'guest' ? 'b' : 'a';
-        const slot = (frame.slots || []).find((s) => s.who === side && s.pose === 0) ||
-          (frame.slots || []).find((s) => s.pose === 0) || (frame.slots || [])[0];
-        PB.Strip.drawLiveOverlay(camCanvas, frame, slot);
-      } catch (e) { /* diam */ }
-    }
     markSelectedInGallery();
     updateFramePageControls();
-  }
-
-  function renderPoseOptions() {
-    const wrap = $('pose-opts');
-    if (!wrap) return;
-    const opts = PB.Frames.POSE_OPTIONS || [1, 2, 3, 4, 5, 6];
-    const cur = Math.max(1, Math.min(6, state.poseOption || currentPoseCount() || 4));
-    wrap.innerHTML = '';
-    for (const n of opts) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'pose-opt' + (n === cur ? ' selected' : '');
-      b.dataset.poses = String(n);
-      b.textContent = n + (n === 1 ? ' foto' : ' foto');
-      wrap.appendChild(b);
-    }
-    const hint = $('pose-hint');
-    if (hint) hint.textContent = `Strip jadi ${cur} pose × 2 kotak = ${cur * 2} foto (${cur} pose buat kamu, ${cur} buat pasangan).`;
-  }
-
-  async function setPoseOption(n) {
-    const poses = Math.max(1, Math.min(6, parseInt(n, 10) || 4));
-    state.poseOption = poses;
-    renderPoseOptions();
-    const base = state.activeFrame;
-    if (!base) return;
-    if (state.phase === 'running') { U.toast('Sesi lagi jalan — tunggu selesai dulu ya.', 'info', 2200); return; }
-    const frame = frameForPoses(base, poses);
-    // simpan varian pose ini sebagai frame aktif (dan sinkronkan ke pasangan)
-    state.activeFrame = frame;
-    syncCaptionFromFrame(frame);
-    updateDots();
-    updateStageHint();
-    updateControls();
-    await renderStripPreview();
-    renderFramePreview();
-    if (state.mode === 'room' && state.room && state.partner) {
-      // frame dengan jumlah pose baru harus ikut terkirim penuh (id sama, slots beda)
-      await chooseFrame(frame, { broadcast: true });
-    }
-  }
-
-  function setPvTab(tab) {
-    state.pvTab = tab === 'saat' ? 'saat' : 'hasil';
-    const tHasil = $('tab-pv-hasil'), tSaat = $('tab-pv-saat');
-    const pHasil = $('pv-hasil'), pSaat = $('pv-saat');
-    if (tHasil) { tHasil.classList.toggle('selected', state.pvTab === 'hasil'); tHasil.setAttribute('aria-selected', state.pvTab === 'hasil' ? 'true' : 'false'); }
-    if (tSaat) { tSaat.classList.toggle('selected', state.pvTab === 'saat'); tSaat.setAttribute('aria-selected', state.pvTab === 'saat' ? 'true' : 'false'); }
-    if (pHasil) pHasil.classList.toggle('hidden', state.pvTab !== 'hasil');
-    if (pSaat) pSaat.classList.toggle('hidden', state.pvTab !== 'saat');
-    if (state.pvTab === 'saat') renderFramePreview();
   }
 
   /* ============================================================
@@ -1033,7 +963,7 @@
   function applyRemoteFrame(frame) {
     if (!frame) return;
     state.activeFrame = frame;
-    state.poseOption = PB.Frames.poseCount(frame) || 4;
+    state.poseOption = FIXED_POSES;
     syncCaptionFromFrame(frame);
     if (state.view === 'frame') renderFramePreview();
     renderFramePicker();
@@ -1050,7 +980,7 @@
       return;
     }
     state.activeFrame = frame;
-    state.poseOption = PB.Frames.poseCount(frame) || 4;
+    state.poseOption = FIXED_POSES;
     syncCaptionFromFrame(frame);
     renderFramePicker();
     if (state.view === 'frame') renderFramePreview();
@@ -1096,13 +1026,13 @@
     if (state.activeFrame && state.activeFrame.kind === 'custom' && !state.activeFrame.runtime) {
       const fresh = frames.find((f) => f.id === state.activeFrame.id);
       if (fresh) {
-        state.activeFrame = fresh;
-        state.poseOption = PB.Frames.poseCount(fresh) || 4;
+        state.activeFrame = frameForPoses(fresh);
+        state.poseOption = FIXED_POSES;
       } else if (state.view === 'room' || state.view === 'frame') {
         const fallback = defaultFrame();
         state.preferredFrameId = null;
-        state.activeFrame = PB.Frames.buildFrameWithPoses(fallback, state.poseOption || 4);
-        state.poseOption = PB.Frames.poseCount(state.activeFrame) || 4;
+        state.activeFrame = PB.Frames.buildFrameWithPoses(fallback, FIXED_POSES);
+        state.poseOption = FIXED_POSES;
         if (state.room && state.partner) {
           state.room.send({
             type: 'frame-select',
@@ -1131,7 +1061,7 @@
     const fresh = state.customFrames.find((f) => f.id === frame.id) || frame;
     state.preferredFrameId = fresh.id;
     if (state.view === 'lobby') return;
-    state.poseOption = PB.Frames.poseCount(fresh) || 4;
+    state.poseOption = FIXED_POSES;
     await chooseFrame(fresh, { broadcast: true });
   }
 
@@ -1979,23 +1909,21 @@
     }
     const f = msg.frame;
     if (!f || !f.id) return;
-    // jumlah pose ikut terkirim (1..6) — penting buat frame bawaan yang variannya cuma ada di sisi pengirim
-    const poses = Number.isInteger(msg.poses) && msg.poses >= 1 && msg.poses <= 6 ? msg.poses : null;
+    // semua frame sekarang 3 pose — field poses lama diabaikan (kompatibilitas)
     if (f.kind === 'builtin') {
       const b = builtinById(f.id);
-      if (b) applyRemoteFrame(poses ? frameForPoses(b, poses) : b);
+      if (b) applyRemoteFrame(frameForPoses(b));
     } else {
       const found = findLocalFrame(f.id);
       if (found) {
-        // frame custom lama: kalau jumlah pose beda, pakai varian lokalnya (lalu ikut tersinkron ulang)
-        applyRemoteFrame(poses && PB.Frames.poseCount(found) !== poses ? frameForPoses(found, poses) : found);
+        applyRemoteFrame(frameForPoses(found));
         if (!found.runtime) setFrameStatus('');
-      } else if (poses) {
+      } else {
         // template dari pasangan yang belum ada lokal: bangun dari katalog template
         // (transfer frame penuh menyusul; ini cuma jaga-jaga biar preview langsung kebentuk)
         const tpl = PB.Frames.TEMPLATES.find((t) => ('tpl-' + t.id) === f.id);
         if (tpl) {
-          const built = PB.Frames.buildTemplateFrame(tpl, { poses });
+          const built = PB.Frames.buildTemplateFrame(tpl);
           built.id = f.id;
           state.runtimeFrames.set(built.id, built);
           applyRemoteFrame(built);
@@ -2099,18 +2027,17 @@
   /* ============================================================
    *  Template langsung dari halaman Pilih Frame
    * ============================================================ */
-  // Klik template di halaman Pilih Frame: bangun frame dengan jumlah pose terpilih,
-  // simpan sebagai frame custom (sekali per template+pose), aktifkan & kirim ke pasangan.
-  async function applyTemplateFromRoom(tpl, opts = {}) {
+  // Klik template di halaman Pilih Frame: bangun frame 3 pose (simetris),
+  // simpan sebagai frame custom (sekali per template), aktifkan & kirim ke pasangan.
+  async function applyTemplateFromRoom(tpl) {
     if (!tpl) return;
     if (state.phase === 'running') {
       U.toast('Sesi lagi jalan — tunggu selesai atau batalkan dulu ya.', 'info', 2400);
       return;
     }
-    const poses = Math.max(1, Math.min(6, parseInt(opts.poses, 10) || tpl.poses || 4));
-    state.poseOption = poses;
+    state.poseOption = FIXED_POSES;
     let frame;
-    try { frame = PB.Frames.buildTemplateFrame(tpl, { poses }); } catch (err) { U.toast('Template gagal dimuat: ' + err.message, 'error'); return; }
+    try { frame = PB.Frames.buildTemplateFrame(tpl); } catch (err) { U.toast('Template gagal dimuat: ' + err.message, 'error'); return; }
     frame.id = 'tpl-' + tpl.id;
     const now = Date.now();
     const existing = await PB.FrameStore.get(frame.id);
@@ -2231,12 +2158,6 @@
       renderStripPreview();
       updateControls();
     });
-    $('tab-pv-hasil').addEventListener('click', () => setPvTab('hasil'));
-    $('tab-pv-saat').addEventListener('click', () => setPvTab('saat'));
-    $('pose-opts').addEventListener('click', (ev) => {
-      const b = ev.target.closest('[data-poses]');
-      if (b) setPoseOption(parseInt(b.dataset.poses, 10));
-    });
     $('btn-frame-random').addEventListener('click', () => {
       const g = mountFrameGallery();
       const pick = g ? g.random() : null;
@@ -2325,8 +2246,8 @@
     updateConfigUI();
 
     await reloadCustomFrames();
-    state.activeFrame = defaultFrame();
-    state.poseOption = 4;
+    state.activeFrame = frameForPoses(defaultFrame());
+    state.poseOption = FIXED_POSES;
     await renderLobbyPreview();
 
     PB.Room.pingSupabase();
