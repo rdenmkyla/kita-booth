@@ -100,7 +100,7 @@
         btn.dataset.template = tpl.id;
         btn.title = 'Pakai template ' + tpl.name + ' (3 pose)';
         const c = document.createElement('canvas');
-        c.width = 108; c.height = 270;
+        c.width = 108; c.height = 270; // rasio strip asli 1080×2700 (2:5) — jangan diganti, thumbnail jadi gepeng
         c.className = 'tpl-thumb';
         const nm = document.createElement('span');
         nm.className = 'tpl-name';

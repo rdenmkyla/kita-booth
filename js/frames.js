@@ -955,22 +955,8 @@
   }
 
   function defaultSlots() {
-    const slots = [];
-    for (let pose = 0; pose < 4; pose++) {
-      slots.push({
-        who: 'a', pose,
-        x: COL_X[0] / STRIP_W, y: ROW_Y[pose] / STRIP_H,
-        w: SLOT_W / STRIP_W, h: SLOT_H / STRIP_H
-      });
-    }
-    for (let pose = 0; pose < 4; pose++) {
-      slots.push({
-        who: 'b', pose,
-        x: COL_X[1] / STRIP_W, y: ROW_Y[pose] / STRIP_H,
-        w: SLOT_W / STRIP_W, h: SLOT_H / STRIP_H
-      });
-    }
-    return slots;
+    // Bawaan sekarang ikut layout 3 pose yang lega (bukan 4 baris dempet lama).
+    return layoutPreset(FIXED_POSES);
   }
 
   function labelForSlot(slot) {
@@ -1011,22 +997,26 @@
     return max + 1;
   }
 
-  // Layout cepat N pose (N baris x 2 kolom, A kiri / B kanan), rapi di tengah strip.
-  function layoutPreset(n, opts = {}) {
-    n = Math.max(1, Math.min(MAX_POSES, parseInt(n, 10) || 4));
-    const top = opts.top ?? 96, bottom = opts.bottom ?? 2608, gap = opts.gap ?? 20, maxW = 462, maxH = 616;
+  // Layout FIX 3 pose × 2 kolom (A kiri / B kanan) — simetris & lega di tengah strip 1080×2700.
+  // Argumen n dipertahankan buat kompatibilitas pemanggil lama, tapi nilainya selalu 3.
+  function layoutPreset() {
+    const n = FIXED_POSES;
+    // Strip 1080×2700. Kotak 3:4, gap horizontal 64px, vertikal 56px,
+    // margin kiri/kanan sama, blok vertikal di tengah area foto (96..2520).
+    const gapX = 64, gapY = 56, top = 112, bottom = 2520;
     const regionH = bottom - top;
-    let h = Math.min(maxH, (regionH - (n - 1) * gap) / n);
-    let w = Math.min(maxW, h * 0.75);
-    h = Math.min(h, w / 0.75);
-    const totalH = n * h + (n - 1) * gap;
-    const startY = top + (regionH - totalH) / 2;
-    const startX = (STRIP_W - (2 * w + gap)) / 2;
+    let h = Math.floor((regionH - (n - 1) * gapY) / n); // (2408 - 112) / 3 = 765
+    let w = Math.floor(h * 0.75); // 573 -> dibatasi lebar di bawah
+    const maxW = 458; // 2*458 + 64 = 980, margin samping 50px
+    if (w > maxW) { w = maxW; h = Math.floor(w / 0.75); } // 458×610
+    const totalH = n * h + (n - 1) * gapY;
+    const startY = Math.round(top + (regionH - totalH) / 2);
+    const startX = Math.round((STRIP_W - (2 * w + gapX)) / 2);
     const slots = [];
     for (const who of ['a', 'b']) {
       for (let pose = 0; pose < n; pose++) {
-        const x = who === 'a' ? startX : startX + w + gap;
-        const y = startY + pose * (h + gap);
+        const x = who === 'a' ? startX : startX + w + gapX;
+        const y = startY + pose * (h + gapY);
         slots.push({
           who, pose,
           x: x / STRIP_W, y: y / STRIP_H, w: w / STRIP_W, h: h / STRIP_H

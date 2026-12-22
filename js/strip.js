@@ -330,19 +330,43 @@
     ctx.strokeRect(x + inset - 2, y + inset - 2, w - inset * 2 + 4, h - inset * 2 + 4);
     ctx.restore();
 
-    const cx = x + w / 2;
-    const cy = y + h / 2;
-    const hs = Math.min(48 * u, w * 0.34);
-    U.heartPath(ctx, cx, cy - hs * 0.5, hs);
-    ctx.fillStyle = 'rgba(240,140,170,0.78)';
-    ctx.fill();
+    // Penanda kolom di pojok kiri atas kotak: A = kamu (kiri), B = pasangan (kanan).
+    // Berada DI DALAM kotak jadi langsung ketauan posisinya tanpa nebak-nebak.
+    drawSlotBadge(ctx, slot, x, y, u, true);
+    ctx.restore();
+  }
 
-    ctx.fillStyle = '#b78294';
+  /* Badge kecil "A1".."B3" di pojok kiri atas kotak foto (placeholder strip).
+   * opts.big: pakai ukuran besar buat preview Pilih Frame — di sana badge HARUS kebaca
+   * jelas dari jauh, bukan titik kecil. opts.corner: 'tr' buat overlay kamera
+   * (pojok kanan atas, jauh dari pill status di kiri atas). */
+  function drawSlotBadge(ctx, slot, x, y, u, solid, opts = {}) {
+    const label = F.labelForSlot(slot);
+    const isB = slot.who === 'b';
+    const fs = opts.big
+      ? Math.max(26, Math.min(150 * u, 96))
+      : Math.max(11, Math.min(46 * u, 60));
+    ctx.save();
+    ctx.font = `800 ${fs}px Quicksand, sans-serif`;
+    const tw = ctx.measureText(label).width;
+    const pw = tw + fs * 1.1, ph = fs * 1.45;
+    const inset = fs * 0.45;
+    const px = opts.corner === 'tr' && opts.boxW ? x + opts.boxW - pw - inset : x + inset;
+    const py = y + inset;
+    U.roundRect(ctx, px, py, pw, ph, ph / 2);
+    ctx.fillStyle = solid
+      ? (isB ? '#7c6cf0' : '#ff4f86')
+      : (isB ? 'rgba(124,108,240,0.92)' : 'rgba(255,79,134,0.92)');
+    ctx.fill();
+    ctx.lineWidth = Math.max(1.2, 2.4 * u);
+    ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = `700 ${Math.max(9, Math.min(34 * u, w * 0.2))}px Quicksand, sans-serif`;
-    ctx.fillText(F.labelForSlot(slot), cx, cy + hs * 0.7);
+    ctx.fillText(label, px + pw / 2, py + ph / 2 + 1);
     ctx.restore();
+    return { label, px, py, pw, ph };
   }
 
   /* ---------- stiker & teks ---------- */
@@ -525,19 +549,9 @@
       ctx.strokeStyle = slot.borderColor || '#ffffff';
       ctx.stroke();
     }
-    // label kecil di pojok kiri atas
-    const label = F.labelForSlot(slot);
-    const fs = Math.max(14, Math.min(W, H) * 0.055);
-    ctx.font = `700 ${fs}px Quicksand, sans-serif`;
-    const tw = ctx.measureText(label).width;
-    const pw = tw + fs * 0.9, ph = fs * 1.5, px = x + fs * 0.5, py = y + fs * 0.5;
-    U.roundRect(ctx, px, py, pw, ph, ph / 2);
-    ctx.fillStyle = 'rgba(255,255,255,0.92)';
-    ctx.fill();
-    ctx.fillStyle = '#b4456d';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(label, px + pw / 2, py + ph / 2 + 1);
+    // label kolom di pojok KANAN atas kotak panduan (A pink / B ungu) — pill status ada di kiri atas,
+    // jadi badge tidak pernah ketutup lagi. Ukuran normal (bukan big) biar tidak mendominasi layar.
+    drawSlotBadge(ctx, slot, x, y, u, true, { corner: 'tr', boxW: w });
     ctx.restore();
   }
 
@@ -548,6 +562,6 @@
 
   PB.Strip = {
     render, exportPNG, clearPhotoCache, drawGeneratedBg, drawDecor, drawLiveOverlay,
-    drawPhotoCover, traceShape, getBackground, filterCss, captionBand
+    drawPhotoCover, traceShape, getBackground, filterCss, captionBand, drawSlotBadge
   };
 })();

@@ -147,7 +147,9 @@
     return slots.find((s) => s.who === side && s.pose === pose) || overlaySlot();
   }
 
-  // overlay panduan frame di atas video kamera (rasio 3:4, pas dengan area yang difoto)
+  // overlay panduan frame di atas video kamera — harus SELALU muat penuh di dalam
+  // cam-frame (rasio area foto yang terlihat). Bug lama: di desktop cam-frame 4:3,
+  // tapi overlay dihitung 3:4 mentah -> tingginya melebihi frame & atasnya kepotong.
   function layoutOverlayCanvas() {
     const camFrame = $('cam-frame');
     const camVideo = $('camera-video');
@@ -156,12 +158,23 @@
     const fw = camFrame.clientWidth, fh = camFrame.clientHeight;
     if (!fw || !fh) return;
     const vr = camVideo.videoWidth && camVideo.videoHeight ? camVideo.videoWidth / camVideo.videoHeight : 4 / 3;
-    // video object-fit: cover di dalam cam-frame -> area 3:4 yang kelihatan (sama seperti hasil capture)
-    const frameR = fw / fh, target = 3 / 4;
+    // video object-fit: cover di dalam cam-frame -> seberapa besar video digambar & bagian mana yang terlihat.
+    // cover: skala = max(fw/vw, fh/vh); area terlihat = fw×fh dari video yang sudah diskala.
     let visW, visH;
-    if (vr > frameR) { visH = fh; visW = fh * vr; } else { visW = fw; visH = fw / vr; }
-    let ow, oh;
-    if (visW / visH > target) { oh = visH; ow = oh * target; } else { ow = visW; oh = ow / target; }
+    if (vr >= fw / fh) {
+      // video lebih lebar dari frame: tinggi penuh terlihat, samping kepotong
+      visH = fh; visW = fh * vr;
+    } else {
+      // video lebih sempit (portrait di frame landscape): lebar penuh terlihat, atas-bawah kepotong.
+      // Yang TERLIHAT di layar tetap fw×fh — itulah kotak panduannya.
+      visW = fw; visH = fh;
+    }
+    // Kotak panduan TIDAK PERNAH lebih besar dari area terlihat (fw×fh).
+    // Kalau area terlihat lebih tinggi dari 3:4, persempit lebarnya biar tetap 3:4 & muat penuh.
+    const R = 3 / 4;
+    let ow = visW, oh = visH;
+    if (oh * R > ow) { ow = oh * R; }
+    if (ow / oh < R) { /* area terlihat lebih lebar dari 3:4: kotak = area terlihat */ }
     const cw = Math.max(1, Math.round(ow)), ch = Math.max(1, Math.round(oh));
     if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
     canvas.style.width = cw + 'px';
@@ -184,7 +197,10 @@
   }
 
   // posisi overlay ikut berubah kalau ukuran jendela berubah
-  window.addEventListener('resize', () => { if (state.view === 'room' && state.cameraReady) updateOverlay(); });
+  window.addEventListener('resize', () => {
+    if (state.view === 'room' && state.cameraReady) updateOverlay();
+    if (state.view === 'frame' && state.activeFrame) layoutPreviewBadges(state.activeFrame);
+  });
 
   function localModeActive() {
     return !PB.isConfigReady() || state.forceLocal;
@@ -741,9 +757,11 @@
    *  Halaman Pilih Frame: galeri (bawaan + template) & preview
    * ============================================================ */
 
-  // Foto dummy berwarna buat preview "Hasil Strip" — biar kerasa hasil akhirnya.
+  // Foto dummy berwarna buat preview Pilih Frame — ada badge A1..B3 di pojoknya,
+  // sama persis posisinya dengan placeholder & overlay kamera, jadi langsung ketauan
+  // kolom kiri = kamu (A), kanan = pasangan (B).
   function previewShots(frame) {
-    const dummyUri = (hue) => {
+    const dummyUri = (hue, slot) => {
       const c = document.createElement('canvas');
       c.width = 360; c.height = 480;
       const x = c.getContext('2d');
@@ -759,6 +777,7 @@
       x.font = '700 92px Quicksand, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
       x.fillStyle = 'rgba(255,255,255,0.92)';
       x.fillText('📸', 180, 240);
+      if (PB.Strip.drawSlotBadge) PB.Strip.drawSlotBadge(x, slot, 10, 10, 360 / 1080, true, { big: true });
       return c.toDataURL('image/jpeg', 0.82);
     };
     const slots = frame && Array.isArray(frame.slots) ? frame.slots : [];
@@ -766,7 +785,7 @@
     const out = { a: [], b: [] };
     for (const s of slots) {
       const key = s.who + ':' + s.pose;
-      if (!cache.has(key)) cache.set(key, dummyUri((s.pose * 47 + (s.who === 'b' ? 160 : 330)) % 360));
+      if (!cache.has(key)) cache.set(key, dummyUri((s.pose * 47 + (s.who === 'b' ? 160 : 330)) % 360, s));
       if (!out[s.who]) out[s.who] = [];
       out[s.who][s.pose] = cache.get(key);
     }
@@ -778,17 +797,17 @@
       id: f.id, name: f.name, cat: 'builtin', poses: FIXED_POSES,
       builtin: true, frame: f
     }));
-    // frame custom lama (dari IndexedDB) tetap bisa dipilih, masuk kategori Bawaan & urutan akhir
-    const customs = (state.customFrames || []).map((f) => ({
-      id: f.id, name: f.name, cat: fcustCat(f), poses: FIXED_POSES,
-      frame: f
-    }));
+    // Frame custom lama (dari IndexedDB) tetap bisa dipilih — TAPI yang id-nya tpl-…
+    // adalah salinan template yang sudah ada di katalog; buang dari daftar biar tidak dobel
+    // (dulu bikin "103 frame" & "Bawaan (5)" padahal seharusnya 94 / 4).
+    const tplIds = new Set((PB.Frames.TEMPLATES || []).map((t) => 'tpl-' + t.id));
+    const customs = (state.customFrames || [])
+      .filter((f) => !tplIds.has(f.id))
+      .map((f) => ({
+        id: f.id, name: f.name, cat: 'builtin', poses: FIXED_POSES,
+        frame: f
+      }));
     return [...builtins, ...customs];
-  }
-
-  function fcustCat(f) {
-    if (f && String(f.id || '').startsWith('tpl-')) return 'template';
-    return 'builtin';
   }
 
   let frameGallery = null;
@@ -882,6 +901,28 @@
     await applyTemplateFromRoom(tpl);
   }
 
+  // Badge A1..B3 di atas preview strip: posisinya dihitung dari koordinat slot ASLI,
+  // jadi nempel persis di pojok kiri atas tiap kotak (bukan kira-kira).
+  function layoutPreviewBadges(frame) {
+    const wrap = $('pv-badges');
+    const canvas = $('preview-strip-canvas');
+    if (!wrap || !canvas || !frame) return;
+    wrap.innerHTML = '';
+    const stage = wrap.parentElement;
+    const sr = stage.getBoundingClientRect();
+    const cr = canvas.getBoundingClientRect();
+    if (!sr.width || !cr.width) return;
+    const ox = cr.left - sr.left, oy = cr.top - sr.top;
+    for (const s of frame.slots) {
+      const b = document.createElement('span');
+      b.className = 'pv-badge' + (s.who === 'b' ? ' b' : '');
+      b.textContent = PB.Frames.labelForSlot(s);
+      b.style.left = (ox + s.x * cr.width + 8) + 'px';
+      b.style.top = (oy + s.y * cr.height + 8) + 'px';
+      wrap.appendChild(b);
+    }
+  }
+
   async function renderFramePreview() {
     const canvas = $('preview-strip-canvas');
     const nameEl = $('pv-name');
@@ -893,7 +934,7 @@
     const catLabel = frame.kind === 'builtin' ? 'Frame Bawaan'
       : (String(frame.id || '').startsWith('tpl-') ? 'Template' : 'Frame Tersimpan');
     if (metaEl) metaEl.textContent = `${catLabel} · 3 pose · 6 kotak foto`;
-    // preview hasil strip (foto dummy) — kolom kiri A = kamu, kanan B = pasangan (label di atas canvas)
+    // preview hasil strip (foto dummy) + badge A/B di dalam tiap kotak
     if (canvas) {
       try {
         await PB.Strip.render(canvas, frame, previewShots(frame), {
@@ -903,6 +944,7 @@
       } catch (e) { /* diam */ }
     }
     if (seq !== state.previewSeq) return;
+    layoutPreviewBadges(frame);
     markSelectedInGallery();
     updateFramePageControls();
   }

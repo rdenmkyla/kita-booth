@@ -102,8 +102,11 @@
               <span class="pv-label a"><b>A</b> kamu</span>
               <span class="pv-label b"><b>B</b> pasangan</span>
             </div>
-            <div class="strip-holder pv-holder">
-              <canvas id="preview-strip-canvas" width="432" height="1080" aria-label="Preview hasil strip"></canvas>
+            <div class="pv-stage">
+              <div class="strip-holder pv-holder">
+                <canvas id="preview-strip-canvas" width="432" height="1080" aria-label="Preview hasil strip"></canvas>
+              </div>
+              <div id="pv-badges" class="pv-badges" aria-hidden="true"></div>
             </div>
             <p class="hint center">Kolom <b>A</b> = foto kamu, kolom <b>B</b> = foto pasangan. Semua frame 3 pose.</p>
 
@@ -165,7 +168,7 @@
           <p id="stage-hint" class="stage-hint"></p>
 
           <div class="stage-actions">
-            <button id="btn-start" class="btn primary big" type="button" disabled>Mulai 4 Pose</button>
+            <button id="btn-start" class="btn primary big" type="button" disabled>Mulai 3 Pose</button>
             <button id="btn-cancel" class="btn ghost hidden" type="button">Batalkan</button>
           </div>
         </section>

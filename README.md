@@ -8,7 +8,7 @@ Photobooth online **100% gratis** buat kalian berdua yang lagi LDR. Berdua beda 
 - **Foto nggak disimpan di server mana pun.** Foto dan frame cuma "lewat" sebentar, langsung hilang setelah sesi/room ditutup.
 - **Tanpa desain berhak cipta.** Semua 4 frame bawaan digambar sendiri pakai Canvas.
 
-> **Status:** sudah dites end-to-end di Chrome untuk **Mode Solo**, **Mode lokal (2 tab)**, **Mode online lewat proyek Supabase sungguhan** (bikin room, gabung, sinkron frame & tanggal dua arah, sesi pose, retake 1 pose dari dua sisi, unduh PNG 1080×2700, kirim frame custom 7 potongan, pasangan keluar lalu gabung lagi), halaman **Pilih Frame** (94 frame: 4 bawaan + 90 template dengan 8 kategori + pencarian + acak, preview strip dengan label kolom A/B, semua frame 3 pose simetris), sesi foto ramping (overlay tengah selalu nyala, countdown fix 5 detik, retake), bagikan/simpan ke Galeri, animasi halus & ramah reduced-motion, PWA/offline shell, link undangan room, dan solo dua kolom. Editor frame custom & galeri strip lokal sudah dicabut dari UI — frame lama tetap bisa dipilih.
+> **Status:** sudah dites end-to-end di Chrome untuk **Mode Solo**, **Mode lokal (2 tab)**, **Mode online lewat proyek Supabase sungguhan** (bikin room, gabung, sinkron frame & tanggal dua arah, sesi pose, retake 1 pose dari dua sisi, unduh PNG 1080×2700, kirim frame custom 7 potongan, pasangan keluar lalu gabung lagi), halaman **Pilih Frame** (94 frame: 4 bawaan + 90 template dengan 8 kategori + pencarian + acak, preview strip dengan badge A1–B3 di dalam tiap kotak, semua frame 3 pose simetris lega), sesi foto ramping (overlay panduan muat penuh di dalam kamera + badge kolom, countdown fix 5 detik, retake), bagikan/simpan, animasi halus & ramah reduced-motion, PWA/offline shell, link undangan room, dan solo dua kolom. Editor frame custom & galeri strip lokal sudah dicabut dari UI — frame lama tetap bisa dipilih.
 
 **Link:**
 - 🌐 Situs online: <https://kita-booth.netlify.app>
@@ -264,7 +264,7 @@ Kalau `js/config.js` belum diisi (atau ada `?local=1`), tombol **Buat Room** dan
 
 Editor frame custom sudah **dicabut dari UI** — sekarang alurnya cuma: **Masuk → Pilih Frame → Foto → Download**.
 
-- **94 frame siap pilih** di halaman Pilih Frame: 4 frame bawaan + 90 template (8 kategori, termasuk 💑 Pasangan dengan 24 template), lengkap dengan pencarian dan tombol 🎲 Acak. Klik frame langsung berubah preview-nya; preview menampilkan strip jadi (foto dummy) dengan label kolom **A** (kamu) / **B** (pasangan).
+- **94 frame siap pilih** di halaman Pilih Frame: 4 frame bawaan + 90 template (8 kategori, termasuk 💑 Pasangan dengan 24 template), lengkap dengan pencarian dan tombol 🎲 Acak. Klik frame langsung berubah preview-nya; preview menampilkan strip jadi (foto dummy) dengan badge **A1–A3** (kamu, kiri, pink) dan **B1–B3** (pasangan, kanan, ungu) di dalam tiap kotak. Daftar frame ikut scroll halaman dengan spacing lega — tidak dempet, tidak kepotong.
 - **Semua frame 3 pose:** tidak ada lagi pilihan jumlah foto. Frame bawaan/template/custom lama semuanya dinormalisasi ke 3 pose simetris (3 baris × 2 kolom) di tengah strip.
 - Klik template akan menyimpannya sebagai frame custom 	pl-… di IndexedDB perangkat ini (sekali per template), lalu di mode room terkirim ke pasangan buat dipakai bareng. Frame custom lama (dari versi sebelumnya) tetap muncul di picker dan bisa dipilih, tapi tidak bisa dibuat/diedit lagi dari UI.
 - Stempel tanggal bisa dimatikan dari halaman Pilih Frame; caption bawaan tiap frame tampil di strip.
