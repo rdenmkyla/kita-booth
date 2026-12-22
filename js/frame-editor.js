@@ -18,6 +18,8 @@
   const SCALE = EDW / F.STRIP_W;
   const MAX_UPLOAD = 5 * 1024 * 1024;
   const MAX_HISTORY = 40;
+  const SNAP_THRESHOLD = 12; // px di koordinat design 1080x2700
+  const GRID_SIZES = [25, 50, 100];
 
   const $id = (id) => document.getElementById(id);
 
@@ -29,6 +31,7 @@
     slots: F.defaultSlots(),
     decor: [],
     date: F.normalizeDate(null),
+    caption: F.normalizeCaption(null),
     radius: 22,
     selected: null,        // index slot terpilih
     selectedDecor: null,   // index stiker/teks terpilih
@@ -36,6 +39,8 @@
     history: [],
     redo: [],
     saved: [],
+    grid: { show: true, size: 50, snap: true, center: true },
+    guides: [],            // garis panduan aktif saat drag (koordinat design)
     inited: false
   };
 
@@ -73,11 +78,14 @@
     st.slots = F.defaultSlots();
     st.decor = [];
     st.date = F.normalizeDate(null);
+    st.caption = F.normalizeCaption(null);
     st.radius = 22;
     st.selected = null;
     st.selectedDecor = null;
     st.drag = null;
+    st.guides = [];
     st.history = [];
+    st.redo = [];
     const e = el();
     if (e.name) e.name.value = '';
     if (e.fileInfo) e.fileInfo.textContent = 'Belum ada gambar — upload, atau pakai latar bawaan di panel kanan.';
@@ -93,7 +101,7 @@
 
   function snapshot() {
     return JSON.stringify({
-      slots: st.slots, decor: st.decor, bgStyle: st.bgStyle, radius: st.radius, date: st.date,
+      slots: st.slots, decor: st.decor, bgStyle: st.bgStyle, radius: st.radius, date: st.date, caption: st.caption,
       selected: st.selected, selectedDecor: st.selectedDecor
     });
   }
@@ -113,6 +121,7 @@
       st.decor = o.decor || [];
       st.bgStyle = F.normalizeBgStyle(o.bgStyle);
       st.date = F.normalizeDate(o.date);
+      st.caption = F.normalizeCaption(o.caption);
       st.radius = o.radius ?? 22;
       st.selected = o.selected != null && st.slots[o.selected] ? o.selected : null;
       st.selectedDecor = o.selectedDecor != null && st.decor[o.selectedDecor] ? o.selectedDecor : null;
@@ -160,18 +169,33 @@
     return st.selected != null && st.slots[st.selected] ? st.slots[st.selected] : null;
   }
 
+  function px(v, total) { return Math.round(v * total); }
+
   function syncSideControls() {
     const slot = selectedSlot();
     setVal('slot-shape', slot ? (slot.shape || 'round') : 'round');
     setVal('slot-fit', slot ? (slot.fit || 'cover') : 'cover');
+    setVal('slot-crop', slot ? (slot.crop || 'center') : 'center');
     setVal('slot-filter', slot ? (slot.filter || 'none') : 'none');
     setVal('slot-border-width', slot ? (slot.borderWidth || 0) : 0);
+    const sbwv = $id('slot-border-width-val');
+    if (sbwv) sbwv.textContent = (slot ? (slot.borderWidth || 0) : 0) + ' px';
     setVal('slot-border-color', slot ? (slot.borderColor || '#ffffff') : '#ffffff');
     setVal('slot-shadow', slot ? !!slot.shadow : false);
     const note = $id('slot-style-note');
     if (note) note.textContent = slot ? `Mengatur kotak ${F.labelForSlot(slot)}` : 'Pilih satu kotak di kanvas buat atur gaya kotaknya.';
     const box = $id('slot-style-controls');
     if (box) box.classList.toggle('is-disabled', !slot);
+
+    // posisi & ukuran presisi (px 1080x2700)
+    setVal('slot-pos-x', slot ? px(slot.x, F.STRIP_W) : '');
+    setVal('slot-pos-y', slot ? px(slot.y, F.STRIP_H) : '');
+    setVal('slot-pos-w', slot ? px(slot.w, F.STRIP_W) : '');
+    setVal('slot-pos-h', slot ? px(slot.h, F.STRIP_H) : '');
+    const posBox = $id('slot-pos-controls');
+    if (posBox) posBox.classList.toggle('is-disabled', !slot);
+    const alignBtns = ['btn-slot-center-h', 'btn-slot-center-v', 'btn-slot-match', 'btn-slot-center-both'];
+    for (const id of alignBtns) { const b = $id(id); if (b) b.disabled = !slot; }
 
     const rng = $id('slot-radius');
     if (rng) rng.value = st.radius;
@@ -183,6 +207,20 @@
     const dsv = $id('date-size-val');
     if (dsv) dsv.textContent = st.date.size + ' px';
     setVal('date-color', st.date.color);
+
+    setVal('caption-text', st.caption.text);
+    setVal('caption-font', st.caption.font);
+    setVal('caption-size', st.caption.size);
+    const csv = $id('caption-size-val');
+    if (csv) csv.textContent = st.caption.size + ' px';
+    setVal('caption-color', st.caption.color);
+
+    setVal('editor-grid-show', st.grid.show);
+    setVal('editor-grid-size', st.grid.size);
+    setVal('editor-snap', st.grid.snap);
+    setVal('editor-center', st.grid.center);
+    const gridToggle = $id('btn-editor-grid');
+    if (gridToggle) { gridToggle.setAttribute('aria-pressed', st.grid.show ? 'true' : 'false'); gridToggle.textContent = st.grid.show ? 'Grid: ON' : 'Grid: OFF'; }
 
     const hasBg = !!st.bgBlob;
     const bgNote = $id('bg-source-note');
@@ -255,6 +293,31 @@
         dateFont.appendChild(o);
       }
     }
+    const captionFont = $id('caption-font');
+    if (captionFont) {
+      captionFont.innerHTML = '';
+      for (const f of F.DECOR_FONTS) {
+        const o = document.createElement('option');
+        o.value = f.id;
+        o.textContent = f.label;
+        captionFont.appendChild(o);
+      }
+    }
+    const gridSize = $id('editor-grid-size');
+    if (gridSize) {
+      gridSize.innerHTML = '';
+      for (const s of GRID_SIZES) {
+        const o = document.createElement('option');
+        o.value = String(s);
+        o.textContent = s + ' px';
+        gridSize.appendChild(o);
+      }
+    }
+    const crop = $id('slot-crop');
+    if (crop) {
+      crop.innerHTML = '<option value="center">Tengah</option><option value="top">Atas</option><option value="bottom">Bawah</option>';
+    }
+    renderTemplates();
     const shape = $id('slot-shape');
     if (shape) {
       const labels = { round: 'Sudut Membulat', rect: 'Kotak Tegas', circle: 'Lingkaran / Oval', heart: 'Hati' };
@@ -293,6 +356,60 @@
         stickers.appendChild(b);
       }
     }
+  }
+
+  /* ---------- template siap pakai ---------- */
+
+  function renderTemplates() {
+    const wrap = $id('editor-templates');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    for (const tpl of F.TEMPLATES) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tpl-card';
+      btn.dataset.template = tpl.id;
+      btn.title = `Pakai template ${tpl.name} (${tpl.poses} pose)`;
+      const c = document.createElement('canvas');
+      c.width = 108; c.height = 270;
+      c.className = 'tpl-thumb';
+      const nm = document.createElement('span');
+      nm.className = 'tpl-name';
+      nm.textContent = tpl.name;
+      const poseEl = document.createElement('span');
+      poseEl.className = 'tpl-poses';
+      poseEl.textContent = `${tpl.poses} pose`;
+      btn.append(c, nm, poseEl);
+      wrap.appendChild(btn);
+      try {
+        const frame = F.buildTemplateFrame(tpl);
+        PB.Strip.render(c, frame, { a: [], b: [] }, { dateOn: false }).catch(() => {});
+      } catch (e) { /* diam */ }
+    }
+  }
+
+  function applyTemplate(tplId) {
+    const tpl = F.TEMPLATES.find((t) => t.id === tplId);
+    if (!tpl) return;
+    let frame;
+    try { frame = F.buildTemplateFrame(tpl); } catch (err) { U.toast('Template gagal dimuat: ' + err.message, 'error'); return; }
+    pushHistory();
+    st.bgBlob = null;
+    st.bitmap = null;
+    st.bgStyle = Object.assign({}, frame.bgStyle);
+    st.slots = frame.slots.map((s) => Object.assign({}, s));
+    st.decor = cloneDecor(frame.decor);
+    st.date = Object.assign({}, frame.date);
+    st.caption = Object.assign({}, frame.caption);
+    st.radius = frame.radius;
+    st.selected = null;
+    st.selectedDecor = null;
+    st.drag = null;
+    if (!el().name.value) el().name.value = tpl.name;
+    setFileInfo('Template dipakai — belum ada gambar upload (pakai latar bawaan). Bisa diedit sesuka hati.');
+    syncSideControls();
+    drawEditor();
+    U.toast(`Template "${tpl.name}" dipasang (${tpl.poses} pose) — tinggal edit & simpan ✨`, 'success', 2800);
   }
 
   /* ---------- gambar editor ---------- */
@@ -393,6 +510,54 @@
     return { w: Math.max(size, tw) + 14, h: size * 1.18 + 10 };
   }
 
+  function drawGrid(ctx, W, H) {
+    const g = st.grid;
+    if (!g.show) return;
+    const step = Math.max(12.5, g.size * SCALE);
+    ctx.save();
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(70, 60, 90, 0.13)';
+    ctx.beginPath();
+    for (let x = step; x < W - 0.5; x += step) { ctx.moveTo(Math.round(x) + 0.5, 0); ctx.lineTo(Math.round(x) + 0.5, H); }
+    for (let y = step; y < H - 0.5; y += step) { ctx.moveTo(0, Math.round(y) + 0.5); ctx.lineTo(W, Math.round(y) + 0.5); }
+    ctx.stroke();
+    // garis tengah tegas tiap 4 sel biar gampang lihat tengahnya
+    ctx.strokeStyle = 'rgba(70, 60, 90, 0.22)';
+    ctx.beginPath();
+    for (let x = step * 4; x < W - 0.5; x += step * 4) { ctx.moveTo(Math.round(x) + 0.5, 0); ctx.lineTo(Math.round(x) + 0.5, H); }
+    for (let y = step * 4; y < H - 0.5; y += step * 4) { ctx.moveTo(0, Math.round(y) + 0.5); ctx.lineTo(W, Math.round(y) + 0.5); }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawCenterGuides(ctx, W, H) {
+    if (!st.grid.show && !st.grid.center) return;
+    ctx.save();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(74, 108, 255, 0.55)';
+    ctx.setLineDash([10, 7]);
+    ctx.beginPath();
+    ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H);
+    ctx.moveTo(0, H / 2); ctx.lineTo(W, H / 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawSnapGuides(ctx, W, H) {
+    if (!st.guides || !st.guides.length) return;
+    ctx.save();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#ff2e7a';
+    ctx.setLineDash([]);
+    for (const g of st.guides) {
+      ctx.beginPath();
+      if (g.axis === 'x') { ctx.moveTo(g.v * SCALE, 0); ctx.lineTo(g.v * SCALE, H); }
+      else { ctx.moveTo(0, g.v * SCALE); ctx.lineTo(W, g.v * SCALE); }
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   function drawEditor() {
     const e = el();
     const canvas = e.canvas;
@@ -407,6 +572,9 @@
     } else {
       PB.Strip.drawGeneratedBg(ctx, W, H, st.bgStyle);
     }
+
+    drawGrid(ctx, W, H);
+    drawCenterGuides(ctx, W, H);
 
     const radius = st.radius * SCALE;
     for (const slot of st.slots) {
@@ -475,19 +643,46 @@
       ctx.restore();
     }
 
-    // pratinjau stempel tanggal (kalau toggle tanggal aktif)
-    if (!el().modal || $id('toggle-date') === null || $id('toggle-date').checked) {
-      const ds = F.dateStyleFrom(st.date);
+    // pratinjau caption + stempel tanggal (sesuai posisi di strip)
+    const band = PB.Strip.captionBand(st.caption);
+    const dateOn = $id('toggle-date') === null || $id('toggle-date').checked;
+    if (band.hasCap) {
       ctx.save();
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = `${ds.style || ''} ${ds.weight || '600'} ${Math.max(6, (ds.size || 34) * SCALE)}px ${ds.family || 'Quicksand, sans-serif'}`.trim();
+      ctx.font = F.fontCss(st.caption.font, Math.max(6, st.caption.size * SCALE));
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = Math.max(1.2, st.caption.size * SCALE * 0.14);
+      ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+      ctx.strokeText(st.caption.text, W / 2, (band.captionY / 2700) * H);
+      ctx.fillStyle = st.caption.color || '#8a5a6e';
+      ctx.fillText(st.caption.text, W / 2, (band.captionY / 2700) * H);
+      ctx.restore();
+    }
+    if (dateOn) {
+      const ds = F.dateStyleFrom(st.date);
+      const dateScale = band.hasCap ? 0.82 : 1;
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `${ds.style || ''} ${ds.weight || '600'} ${Math.max(6, (ds.size || 34) * dateScale * SCALE)}px ${ds.family || 'Quicksand, sans-serif'}`.trim();
       ctx.fillStyle = ds.color || '#6b5560';
-      ctx.fillText(U.todayStamp(), W / 2, (2666 / 2700) * H);
+      ctx.fillText(U.todayStamp(), W / 2, ((band.hasCap ? band.dateY : 2666) / 2700) * H);
       ctx.restore();
     }
 
+    drawSnapGuides(ctx, W, H);
     updateEditorMeta();
+    syncPosInputs();
+  }
+
+  // input posisi/ukuran (px) ikut update live saat kotak digeser/di-resize
+  function syncPosInputs() {
+    const slot = selectedSlot();
+    setVal('slot-pos-x', slot ? px(slot.x, F.STRIP_W) : '');
+    setVal('slot-pos-y', slot ? px(slot.y, F.STRIP_H) : '');
+    setVal('slot-pos-w', slot ? px(slot.w, F.STRIP_W) : '');
+    setVal('slot-pos-h', slot ? px(slot.h, F.STRIP_H) : '');
   }
 
   function updateEditorMeta() {
@@ -511,6 +706,266 @@
     const redoBtn = $id('btn-editor-redo');
     if (undoBtn) undoBtn.disabled = !st.history.length;
     if (redoBtn) redoBtn.disabled = !(st.redo && st.redo.length);
+  }
+
+  /* ---------- snap ke grid, tengah & kotak lain ---------- */
+
+  const snapTargets = (axis, selfIdx, selfRect) => {
+    // posisi (koordinat design) yang layak jadi magnet:
+    // tengah & tepi kanvas, garis kolom A/B, serta tepi & tengah kotak LAIN.
+    // Saat kotak digeser, posisi awalnya sendiri TIDAK dijadikan target (biar nggak "kesedot" balik).
+    const total = axis === 'x' ? F.STRIP_W : F.STRIP_H;
+    const set = [0, total / 2, total];
+    if (axis === 'x') {
+      set.push(F.COL_X[0], F.COL_X[0] + F.SLOT_W / 2, F.COL_X[0] + F.SLOT_W);
+      set.push(F.COL_X[1], F.COL_X[1] + F.SLOT_W / 2, F.COL_X[1] + F.SLOT_W);
+    }
+    for (let i = 0; i < st.slots.length; i++) {
+      if (i === selfIdx) continue;
+      const s = st.slots[i];
+      if (axis === 'x') set.push(s.x * F.STRIP_W, (s.x + s.w / 2) * F.STRIP_W, (s.x + s.w) * F.STRIP_W);
+      else set.push(s.y * F.STRIP_H, (s.y + s.h / 2) * F.STRIP_H, (s.y + s.h) * F.STRIP_H);
+    }
+    return set;
+  };
+
+  // Cari posisi paling dekat dengan salah satu target. edges = posisi titik yang ditempel (mis. kiri & tengah & kanan kotak).
+  function bestSnap(edges, targets, gridOn, gridStep, threshold) {
+    let best = null;
+    const consider = (val, target, kind) => {
+      const d = Math.abs(val - target);
+      if (d <= threshold && (!best || d < best.dist)) best = { dist: d, target, kind, delta: target - val };
+    };
+    for (const e of edges) for (const t of targets) consider(e, t, 'objek');
+    if (gridOn && gridStep > 0) {
+      for (const e of edges) {
+        const t = Math.round(e / gridStep) * gridStep;
+        consider(e, t, 'grid');
+      }
+    }
+    return best;
+  }
+
+  function snapMoveSlot(s, idx, altKey) {
+    const g = st.grid;
+    st.guides = [];
+    if (altKey || !g.snap) return;
+    const th = SNAP_THRESHOLD;
+    const wx = s.w * F.STRIP_W, wy = s.h * F.STRIP_H;
+    let x = s.x * F.STRIP_W, y = s.y * F.STRIP_H;
+    const bx = bestSnap([x, x + wx / 2, x + wx], snapTargets('x', idx), g.show, g.size, th);
+    if (bx) { x += bx.delta; st.guides.push({ axis: 'x', v: bx.target }); }
+    const by = bestSnap([y, y + wy / 2, y + wy], snapTargets('y', idx), g.show, g.size, th);
+    if (by) { y += by.delta; st.guides.push({ axis: 'y', v: by.target }); }
+    s.x = U.clamp(x / F.STRIP_W, 0, 1 - s.w);
+    s.y = U.clamp(y / F.STRIP_H, 0, 1 - s.h);
+  }
+
+  // geser dengan magnet: pakai posisi mentah (orig + delta), bukan posisi yang sudah di-clamp,
+  // supaya kotak nggak "nyangkut" di posisi lama waktu mulai digeser.
+  function moveSlotSnapped(s, idx, o, dx, dy, altKey) {
+    const rawX = o.x + dx, rawY = o.y + dy;
+    const g = st.grid;
+    st.guides = [];
+    if (altKey || !g.snap) {
+      s.x = U.clamp(rawX, 0, 1 - o.w);
+      s.y = U.clamp(rawY, 0, 1 - o.h);
+      return;
+    }
+    const th = SNAP_THRESHOLD;
+    const px0 = rawX * F.STRIP_W, py0 = rawY * F.STRIP_H;
+    const wx = o.w * F.STRIP_W, wy = o.h * F.STRIP_H;
+    let x = px0, y = py0;
+    const bx = bestSnap([px0, px0 + wx / 2, px0 + wx], snapTargets('x', idx), g.show, g.size, th);
+    if (bx) { x += bx.delta; st.guides.push({ axis: 'x', v: bx.target }); }
+    const by = bestSnap([py0, py0 + wy / 2, py0 + wy], snapTargets('y', idx), g.show, g.size, th);
+    if (by) { y += by.delta; st.guides.push({ axis: 'y', v: by.target }); }
+    s.x = U.clamp(x / F.STRIP_W, 0, 1 - o.w);
+    s.y = U.clamp(y / F.STRIP_H, 0, 1 - o.h);
+  }
+
+  // Resize kotak: snap tepi kanan/bawah, Shift = kunci rasio, Alt = resize dari tengah.
+  function resizeSlot(s, idx, dx, dy, o, ev) {
+    const g = st.grid;
+    const shift = !!ev.shiftKey, alt = !!ev.altKey;
+    st.guides = [];
+    const minW = 0.07, minH = 0.035;
+    if (alt) {
+      const cx = o.x + o.w / 2, cy = o.y + o.h / 2;
+      let w = U.clamp(o.w + dx * 2, minW, 2 * Math.min(cx, 1 - cx));
+      let h = U.clamp(o.h + dy * 2, minH, 2 * Math.min(cy, 1 - cy));
+      if (shift) {
+        const ratio = o.h / o.w;
+        h = w * ratio;
+        const maxH = 2 * Math.min(cy, 1 - cy);
+        if (h > maxH) { h = maxH; w = h / ratio; }
+      }
+      s.x = U.clamp(cx - w / 2, 0, 1 - w); s.y = U.clamp(cy - h / 2, 0, 1 - h);
+      s.w = w; s.h = h;
+      return;
+    }
+    let w = U.clamp(o.w + dx, minW, 1 - o.x);
+    let h = U.clamp(o.h + dy, minH, 1 - o.y);
+    if (g.snap) {
+      const rx = (o.x + w) * F.STRIP_W;
+      const bx = bestSnap([rx], snapTargets('x', idx), g.show, g.size, SNAP_THRESHOLD);
+      if (bx) { w = U.clamp((rx + bx.delta) / F.STRIP_W - o.x, minW, 1 - o.x); st.guides.push({ axis: 'x', v: bx.target }); }
+      if (!shift) {
+        const by = (o.y + h) * F.STRIP_H;
+        const bys = bestSnap([by], snapTargets('y', idx), g.show, g.size, SNAP_THRESHOLD);
+        if (bys) { h = U.clamp((by + bys.delta) / F.STRIP_H - o.y, minH, 1 - o.y); st.guides.push({ axis: 'y', v: bys.target }); }
+      }
+    }
+    if (shift) {
+      const ratio = o.h / o.w;
+      h = w * ratio;
+      if (h > 1 - o.y) { h = 1 - o.y; w = Math.min(1 - o.x, h / ratio); }
+      if (h < minH) { h = minH; w = Math.min(1 - o.x, h / ratio); }
+    }
+    s.x = o.x; s.y = o.y; s.w = w; s.h = h;
+  }
+
+  function snapDecorMove(d, altKey) {
+    const g = st.grid;
+    st.guides = [];
+    if (altKey || !g.snap) return;
+    const th = SNAP_THRESHOLD;
+    const px0 = d.x * F.STRIP_W, py0 = d.y * F.STRIP_H;
+    const tx = [F.STRIP_W / 2, F.COL_X[0] + F.SLOT_W / 2, F.COL_X[1] + F.SLOT_W / 2, 0, F.STRIP_W];
+    const ty = [F.STRIP_H / 2, 0, F.STRIP_H];
+    const bx = bestSnap([px0], tx, g.show, g.size, th);
+    if (bx) { d.x = U.clamp((px0 + bx.delta) / F.STRIP_W, 0, 1); st.guides.push({ axis: 'x', v: bx.target }); }
+    const by = bestSnap([py0], ty, g.show, g.size, th);
+    if (by) { d.y = U.clamp((py0 + by.delta) / F.STRIP_H, 0, 1); st.guides.push({ axis: 'y', v: by.target }); }
+  }
+
+  /* ---------- bantu rapiin kotak ---------- */
+
+  // Rapikan otomatis: baris diurutkan dari atas, semua kotak disamakan ukurannya
+  // (lebar seragam, tinggi seragam per baris), kolom A & B sejajar, lalu
+  // dipusatkan vertikal di area foto.
+  function autoArrange() {
+    if (!st.slots.length) return;
+    pushHistory();
+    const gap = 20;
+    const top = 96, bottom = 2608;
+    const rowsOf = (who) => {
+      const list = st.slots.map((s, i) => ({ s, i })).filter((o) => o.s.who === who).sort((a, b) => (a.s.y + a.s.h / 2) - (b.s.y + b.s.h / 2));
+      const rows = [];
+      for (const o of list) {
+        const cy = o.s.y + o.s.h / 2;
+        let row = rows.find((r) => Math.abs(r.cy - cy) < Math.max(0.035, Math.min(r.h, o.s.h) * 0.6));
+        if (!row) { row = { items: [], cy, h: o.s.h }; rows.push(row); }
+        row.items.push(o);
+      }
+      rows.sort((a, b) => a.cy - b.cy);
+      return rows;
+    };
+    const rowsA = rowsOf('a'), rowsB = rowsOf('b');
+    const n = Math.max(rowsA.length, rowsB.length);
+    // lebar seragam: lebar terbesar yang dipakai (dibatasi lebar slot standar)
+    let wAll = 0;
+    for (const s of st.slots) wAll = Math.max(wAll, s.w);
+    wAll = Math.min(wAll, F.SLOT_W / F.STRIP_W);
+    // tinggi seragam per baris: ambil yang paling tinggi di baris itu
+    const rowH = [];
+    for (let i = 0; i < n; i++) {
+      let h = 0;
+      if (rowsA[i]) rowsA[i].items.forEach((o) => { h = Math.max(h, o.s.h); });
+      if (rowsB[i]) rowsB[i].items.forEach((o) => { h = Math.max(h, o.s.h); });
+      rowH.push(h || (F.SLOT_H / F.STRIP_H));
+    }
+    // kalau total tinggi melebihi area, kecilkan tinggi & lebar proporsional
+    const regionH = bottom - top;
+    const gaps = gap * (n - 1);
+    let totalH = rowH.reduce((a, b) => a + b, 0) * F.STRIP_H + gaps;
+    let k = 1;
+    if (totalH > regionH) { k = (regionH - gaps) / (totalH - gaps); }
+    const wFinal = wAll * k;
+    const hs = rowH.map((h) => h * F.STRIP_H * k);
+    const totalFinal = hs.reduce((a, b) => a + b, 0) + gaps;
+    let y = top + (regionH - totalFinal) / 2;
+    const cols = { a: F.COL_X[0] / F.STRIP_W, b: F.COL_X[1] / F.STRIP_W };
+    for (let i = 0; i < n; i++) {
+      for (const [rows, who] of [[rowsA, 'a'], [rowsB, 'b']]) {
+        const row = rows[i];
+        if (!row) continue;
+        const items = row.items.slice().sort((a, b) => a.s.x - b.s.x);
+        const col = cols[who];
+        if (items.length === 1) {
+          const o = items[0];
+          o.s.w = Math.min(wFinal, 1 - col);
+          o.s.h = hs[i] / F.STRIP_H;
+          o.s.x = col;
+          o.s.y = y / F.STRIP_H;
+        } else {
+          // beberapa kotak di satu baris sisi yang sama: bagi rata dengan gap kecil
+          const g = 0.012;
+          const avail = Math.min(1 - col - 0.02, wAll * items.length + g * (items.length - 1));
+          const w = Math.max(0.06, (avail - g * (items.length - 1)) / items.length);
+          items.forEach((o, k2) => {
+            o.s.w = w;
+            o.s.h = hs[i] / F.STRIP_H;
+            o.s.x = col + k2 * (w + g);
+            o.s.y = y / F.STRIP_H;
+          });
+        }
+      }
+      y += hs[i] + gap;
+    }
+    st.selected = null;
+    st.selectedDecor = null;
+    st.guides = [];
+    syncSideControls();
+    drawEditor();
+    U.toast('Kotak dirapikan otomatis — sejajar kiri-kanan & pas di tengah ✨', 'success', 2600);
+  }
+
+  function centerSelected(axis) {
+    const s = selectedSlot();
+    if (!s) return;
+    pushHistory();
+    if (axis === 'h' || axis === 'both') s.x = (1 - s.w) / 2;
+    if (axis === 'v' || axis === 'both') s.y = (1 - s.h) / 2;
+    syncSideControls();
+    drawEditor();
+  }
+
+  // Samakan ukuran & posisi vertikal kotak terpilih dengan pasangannya di sisi seberang
+  // (A1 <-> B1). Posisi kolom kiri/kanan masing-masing tetap di tempatnya.
+  function matchPairSelected() {
+    const s = selectedSlot();
+    if (!s) { U.toast('Pilih kotak yang mau disamakan dengan pasangannya dulu.', 'info', 2200); return; }
+    const otherWho = s.who === 'a' ? 'b' : 'a';
+    const other = st.slots.find((x) => x.who === otherWho && x.pose === s.pose);
+    if (!other) {
+      U.toast(`Kotak pasangan ${otherWho.toUpperCase()}${s.pose + 1} belum ada — tambah dulu ya.`, 'info', 2800);
+      return;
+    }
+    if (other.w === s.w && other.h === s.h && Math.abs(other.y - s.y) < 1e-6) {
+      U.toast('Kotaknya sudah sama dengan pasangannya.', 'info', 2000);
+      return;
+    }
+    pushHistory();
+    other.w = s.w; other.h = s.h; other.y = s.y;
+    if (other.x + other.w > 1) other.x = 1 - other.w;
+    syncSideControls();
+    drawEditor();
+    U.toast(`${F.labelForSlot(other)} disamakan dengan ${F.labelForSlot(s)} ✅`, 'success', 2200);
+  }
+
+  function setSelectedPos(field, valuePx) {
+    const s = selectedSlot();
+    if (!s) { syncSideControls(); return; }
+    const v = Number(valuePx);
+    if (!Number.isFinite(v)) { syncSideControls(); return; }
+    pushHistory();
+    if (field === 'x') s.x = U.clamp(v / F.STRIP_W, 0, 1 - s.w);
+    else if (field === 'y') s.y = U.clamp(v / F.STRIP_H, 0, 1 - s.h);
+    else if (field === 'w') s.w = U.clamp(v / F.STRIP_W, 0.04, 1 - s.x);
+    else if (field === 'h') s.h = U.clamp(v / F.STRIP_H, 0.03, 1 - s.y);
+    syncSideControls();
+    drawEditor();
   }
 
   /* ---------- tambah / hapus / duplikat kotak foto ---------- */
@@ -622,8 +1077,8 @@
     st.slots = F.layoutPreset(n).map((s) => {
       const old = prev.get(s.who + ':' + s.pose);
       return Object.assign({
-        shape: 'round', fit: 'cover', filter: 'none', borderWidth: 0, borderColor: '#ffffff', shadow: false
-      }, old ? { shape: old.shape, fit: old.fit, filter: old.filter, borderWidth: old.borderWidth, borderColor: old.borderColor, shadow: old.shadow } : {}, s);
+        shape: 'round', fit: 'cover', filter: 'none', crop: 'center', borderWidth: 0, borderColor: '#ffffff', shadow: false
+      }, old ? { shape: old.shape, fit: old.fit, filter: old.filter, crop: old.crop, borderWidth: old.borderWidth, borderColor: old.borderColor, shadow: old.shadow } : {}, s);
     });
     st.selected = null;
     st.selectedDecor = null;
@@ -779,6 +1234,7 @@
     st.selected = sHit.idx;
     st.selectedDecor = null;
     const s = st.slots[sHit.idx];
+    st.guides = [];
     st.drag = {
       kind: 'slot', type: sHit.type, idx: sHit.idx,
       startNx: p.nx, startNy: p.ny,
@@ -809,6 +1265,7 @@
       } else {
         d.x = U.clamp(o.x + dx, 0, 1);
         d.y = U.clamp(o.y + dy, 0, 1);
+        snapDecorMove(d, ev.altKey);
       }
       drawEditor();
       return;
@@ -817,21 +1274,20 @@
     const s = st.slots[st.drag.idx];
     if (!s) return;
     if (st.drag.type === 'move') {
-      s.x = U.clamp(o.x + dx, 0, 1 - o.w);
-      s.y = U.clamp(o.y + dy, 0, 1 - o.h);
+      moveSlotSnapped(s, st.drag.idx, o, dx, dy, ev.altKey);
     } else {
-      s.w = U.clamp(o.w + dx, 0.07, 1 - o.x);
-      s.h = U.clamp(o.h + dy, 0.035, 1 - o.y);
+      resizeSlot(s, st.drag.idx, dx, dy, o, ev);
     }
     drawEditor();
   }
 
   function onPointerUp(ev) {
     if (!st.drag) return;
-    const wasSlot = st.drag.kind === 'slot';
     st.drag = null;
+    st.guides = [];
     try { el().canvas.releasePointerCapture(ev.pointerId); } catch (e) { /* diam */ }
-    if (wasSlot) updateEditorMeta();
+    syncSideControls();
+    drawEditor();
   }
 
   function nudgeSelected(dx, dy) {
@@ -840,6 +1296,7 @@
       pushHistory();
       s.x = U.clamp(s.x + dx, 0, 1 - s.w);
       s.y = U.clamp(s.y + dy, 0, 1 - s.h);
+      syncSideControls();
       drawEditor();
     } else if (st.selectedDecor != null && st.decor[st.selectedDecor]) {
       const d = st.decor[st.selectedDecor];
@@ -980,6 +1437,7 @@
       decor: F.normalizeDecor(st.decor),
       date: F.normalizeDate(st.date),
       dateStyle: F.dateStyleFrom(st.date),
+      caption: F.normalizeCaption(st.caption),
       radius: F.normalizePhotoStyle({ radius: st.radius }).radius
     };
   }
@@ -1055,6 +1513,7 @@
         bgStyle: rec.bgStyle || null,
         decor: rec.decor || [],
         date: rec.date || null,
+        caption: rec.caption || null,
         bg: rec.bgBlob ? await U.blobToDataURL(rec.bgBlob) : null
       };
       const blob = new Blob([JSON.stringify(payload)], { type: 'application/json' });
@@ -1094,6 +1553,7 @@
         bgStyle: data.bgStyle,
         decor: data.decor,
         date: data.date,
+        caption: data.caption,
         bgBlob,
         mime: bgBlob ? (bgBlob.type || 'image/webp') : '',
         createdAt: now,
@@ -1117,6 +1577,7 @@
       st.decor = cloneDecor(norm.decor);
       st.bgStyle = Object.assign({}, norm.bgStyle);
       st.date = Object.assign({}, norm.date);
+      st.caption = Object.assign({}, norm.caption);
       st.radius = norm.radius;
       st.bgBlob = norm.bgBlob || null;
       st.bitmap = st.bgBlob ? await U.decodeBlob(st.bgBlob) : null;
@@ -1175,7 +1636,7 @@
       const meta = document.createElement('div');
       meta.className = 'saved-meta';
       const poseN = Math.max(1, F.poseCount({ slots: frame.slots }) || 1);
-      meta.textContent = `Custom · ${frame.slots.length} kotak · ${poseN} pose${frame.decor.length ? ' · ' + frame.decor.length + ' hiasan' : ''}`;
+      meta.textContent = `Custom · ${frame.slots.length} kotak · ${poseN} pose${frame.decor.length ? ' · ' + frame.decor.length + ' hiasan' : ''}${frame.caption && frame.caption.text ? ' · caption' : ''}`;
       info.append(nm, meta);
 
       const btns = document.createElement('div');
@@ -1270,16 +1731,25 @@
     st.drag = null;
   }
 
-  function onSlotStyleChange() {
+  function onSlotStyleChange(ev) {
     const slot = selectedSlot();
     if (!slot) { syncSideControls(); return; }
     pushHistory();
     slot.shape = $id('slot-shape').value;
     slot.fit = $id('slot-fit').value;
     slot.filter = $id('slot-filter').value;
+    if ($id('slot-crop')) slot.crop = $id('slot-crop').value;
     slot.borderWidth = U.clamp(Number($id('slot-border-width').value) || 0, 0, 40);
     slot.borderColor = $id('slot-border-color').value || '#ffffff';
     slot.shadow = !!$id('slot-shadow').checked;
+    const bwv = $id('slot-border-width-val');
+    if (bwv) bwv.textContent = slot.borderWidth + ' px';
+    drawEditor();
+  }
+
+  function toggleGrid(force) {
+    st.grid.show = force != null ? !!force : !st.grid.show;
+    syncSideControls();
     drawEditor();
   }
 
@@ -1309,6 +1779,7 @@
       if (e.modal.classList.contains('hidden')) return;
       const t = ev.target;
       const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+      if (ev.key === 'g' || ev.key === 'G') { ev.preventDefault(); toggleGrid(); return; }
       if (ev.key === 'Escape') { closeModal(); return; }
       if (typing) return;
       if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z' && !typingTarget(ev)) {
@@ -1341,6 +1812,36 @@
     $id('btn-editor-add-slot').addEventListener('click', addSlot);
     $id('btn-editor-del-slot').addEventListener('click', deleteSelectedSlot);
     $id('btn-editor-dup-slot').addEventListener('click', duplicateSelectedSlot);
+    $id('btn-editor-arrange').addEventListener('click', autoArrange);
+    const btnCH = $id('btn-slot-center-h'); if (btnCH) btnCH.addEventListener('click', () => centerSelected('h'));
+    const btnCV = $id('btn-slot-center-v'); if (btnCV) btnCV.addEventListener('click', () => centerSelected('v'));
+    const btnCB = $id('btn-slot-center-both'); if (btnCB) btnCB.addEventListener('click', () => centerSelected('both'));
+    const btnMatch = $id('btn-slot-match'); if (btnMatch) btnMatch.addEventListener('click', matchPairSelected);
+
+    // posisi & ukuran presisi (px)
+    for (const [id, field] of [['slot-pos-x', 'x'], ['slot-pos-y', 'y'], ['slot-pos-w', 'w'], ['slot-pos-h', 'h']]) {
+      const node = $id(id);
+      if (node) node.addEventListener('change', () => setSelectedPos(field, node.value));
+    }
+
+    // grid & magnet
+    const gridBtn = $id('btn-editor-grid');
+    if (gridBtn) gridBtn.addEventListener('click', () => toggleGrid());
+    const gridShow = $id('editor-grid-show');
+    if (gridShow) gridShow.addEventListener('change', () => toggleGrid(!!gridShow.checked));
+    const gridSize = $id('editor-grid-size');
+    if (gridSize) gridSize.addEventListener('change', () => { st.grid.size = parseInt(gridSize.value, 10) || 50; drawEditor(); });
+    const snapChk = $id('editor-snap');
+    if (snapChk) snapChk.addEventListener('change', () => { st.grid.snap = !!snapChk.checked; });
+    const centerChk = $id('editor-center');
+    if (centerChk) centerChk.addEventListener('change', () => { st.grid.center = !!centerChk.checked; drawEditor(); });
+
+    // template siap pakai
+    const tplWrap = $id('editor-templates');
+    if (tplWrap) tplWrap.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-template]');
+      if (b) applyTemplate(b.dataset.template);
+    });
     $id('btn-editor-undo').addEventListener('click', undo);
     $id('btn-editor-redo').addEventListener('click', redo);
     $id('btn-editor-reset').addEventListener('click', () => {
@@ -1383,7 +1884,7 @@
     });
 
     // gaya kotak terpilih
-    for (const id of ['slot-shape', 'slot-fit', 'slot-filter', 'slot-border-width', 'slot-border-color', 'slot-shadow']) {
+    for (const id of ['slot-shape', 'slot-fit', 'slot-crop', 'slot-filter', 'slot-border-width', 'slot-border-color', 'slot-shadow']) {
       const node = $id(id);
       if (node) node.addEventListener('input', onSlotStyleChange);
     }
@@ -1456,6 +1957,34 @@
       st.date.color = dateColor.value;
       drawEditor();
     });
+
+    // caption custom di bawah strip
+    const capText = $id('caption-text');
+    if (capText) capText.addEventListener('input', () => {
+      st.caption.text = capText.value.slice(0, 60);
+      drawEditor();
+    });
+    const capFont = $id('caption-font');
+    if (capFont) capFont.addEventListener('change', () => {
+      pushHistory();
+      st.caption.font = capFont.value;
+      drawEditor();
+    });
+    const capSize = $id('caption-size');
+    if (capSize) capSize.addEventListener('input', () => {
+      const v = U.clamp(Number(capSize.value) || 30, 14, 70);
+      const sv = $id('caption-size-val');
+      if (sv) sv.textContent = v + ' px';
+      st.caption.size = v;
+      drawEditor();
+    });
+    const capColor = $id('caption-color');
+    if (capColor) capColor.addEventListener('input', () => {
+      st.caption.color = capColor.value;
+      drawEditor();
+    });
+    const dateToggle = $id('toggle-date');
+    if (dateToggle) dateToggle.addEventListener('change', () => { if (!el().modal.classList.contains('hidden')) drawEditor(); });
 
     e.fileBg.addEventListener('change', async () => {
       const f = e.fileBg.files && e.fileBg.files[0];

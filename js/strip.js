@@ -1,6 +1,6 @@
 /*
  * Mesin komposisi strip: background frame (gambar upload / latar bawaan) + kotak foto
- * (bentuk, bingkai, filter, fit bebas) + stiker/teks + tanggal.
+ * (bentuk, bingkai, filter, fit, crop bebas) + stiker/teks + caption + tanggal.
  * Semua digambar di browser pakai canvas; tidak ada upload ke server.
  */
 (function () {
@@ -30,20 +30,20 @@
     photoCache.clear();
   }
 
-  function coverRect(iw, ih, w, h) {
+  function coverRect(iw, ih, w, h, posY = 0.5) {
     const sr = w / h;
     const ir = iw / ih;
     let sw, sh, sx, sy;
     if (ir > sr) {
       sh = ih;
       sw = sh * sr;
-      sx = (iw - sw) / 2;
+      sx = (iw - sw) * 0.5;
       sy = 0;
     } else {
       sw = iw;
       sh = sw / sr;
       sx = 0;
-      sy = (ih - sh) / 2;
+      sy = (ih - sh) * posY;
     }
     return { sx, sy, sw, sh };
   }
@@ -221,6 +221,16 @@
     vivid: 'saturate(1.5) contrast(1.1) brightness(1.02)'
   };
 
+  function filterCss(id) {
+    return FILTER_CSS[id] || 'none';
+  }
+
+  function cropPos(slot) {
+    if (slot.crop === 'top') return 0.08;
+    if (slot.crop === 'bottom') return 0.92;
+    return 0.5;
+  }
+
   function drawPhotoCover(ctx, img, slot, x, y, w, h, radius, u) {
     const shape = slot.shape || 'round';
     const fit = slot.fit || 'cover';
@@ -250,7 +260,7 @@
 
     const iw = img.width || img.naturalWidth;
     const ih = img.height || img.naturalHeight;
-    const filter = FILTER_CSS[slot.filter] || 'none';
+    const filter = filterCss(slot.filter);
     if (filter !== 'none') {
       try { ctx.filter = filter; } catch (e) { /* browser lama: tanpa filter */ }
     }
@@ -261,7 +271,7 @@
       const dw = iw * sc, dh = ih * sc;
       ctx.drawImage(img, fx + (fw - dw) / 2, fy + (fh - dh) / 2, dw, dh);
     } else {
-      const { sx, sy, sw, sh } = coverRect(iw, ih, fw, fh);
+      const { sx, sy, sw, sh } = coverRect(iw, ih, fw, fh, cropPos(slot));
       ctx.drawImage(img, sx, sy, sw, sh, fx, fy, fw, fh);
     }
     ctx.restore();
@@ -327,15 +337,40 @@
     }
   }
 
-  function drawDate(ctx, frame, W, H, u, dateStr) {
+  function drawDate(ctx, frame, W, H, u, dateStr, opts = {}) {
     const ds = frame.dateStyle || { family: 'Quicksand, sans-serif', weight: '700', style: '', size: 34, color: '#6b5560' };
+    const y = opts.y != null ? opts.y : 2666;
+    const scale = opts.scale != null ? opts.scale : 1;
     ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = `${ds.style || ''} ${ds.weight || '600'} ${(ds.size || 34) * u}px ${ds.family || 'Quicksand, sans-serif'}`.trim();
+    ctx.font = `${ds.style || ''} ${ds.weight || '600'} ${(ds.size || 34) * scale * u}px ${ds.family || 'Quicksand, sans-serif'}`.trim();
     ctx.fillStyle = ds.color || '#6b5560';
-    ctx.fillText(dateStr, W / 2, (2666 / 2700) * H);
+    ctx.fillText(dateStr, W / 2, (y / 2700) * H);
     ctx.restore();
+  }
+
+  function drawCaption(ctx, cap, W, H, u, y) {
+    if (!cap || !cap.text) return;
+    const c = F.normalizeCaption(cap);
+    if (!c.text) return;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = F.fontCss(c.font, (c.size || 30) * u);
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(1.5, c.size * u * 0.14);
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+    ctx.strokeText(c.text, W / 2, (y / 2700) * H);
+    ctx.fillStyle = c.color || '#8a5a6e';
+    ctx.fillText(c.text, W / 2, (y / 2700) * H);
+    ctx.restore();
+  }
+
+  function captionBand(cap) {
+    // posisi (dalam koordinat design 1080x2700): caption di atas tanggal kalau dua-duanya tampil
+    const hasCap = !!(cap && cap.text);
+    return { hasCap, captionY: 2622, dateY: 2672 };
   }
 
   /**
@@ -343,7 +378,7 @@
    * @param {HTMLCanvasElement} canvas
    * @param {object} frame
    * @param {{a: Array<string|null>, b: Array<string|null>}} shots
-   * @param {{dateOn?: boolean, dateStr?: string}} opts
+   * @param {{dateOn?: boolean, dateStr?: string, caption?: object, highlight?: {who:string,pose:number}}} opts
    */
   async function render(canvas, frame, shots, opts = {}) {
     if (!frame) throw new Error('Frame belum dipilih');
@@ -386,10 +421,89 @@
 
     drawDecor(ctx, frame.decor, W, H, u);
 
-    if (opts.dateOn !== false) {
-      drawDate(ctx, frame, W, H, u, opts.dateStr || U.todayStamp());
+    const cap = frame.caption || opts.caption;
+    const band = captionBand(cap);
+    const showDate = opts.dateOn !== false;
+    if (band.hasCap) drawCaption(ctx, cap, W, H, u, band.captionY);
+    if (showDate) {
+      const hideOnStrip = opts.dateOn === false;
+      drawDate(ctx, frame, W, H, u, opts.dateStr || U.todayStamp(), {
+        y: band.hasCap && !hideOnStrip ? band.dateY : 2666,
+        scale: band.hasCap && !hideOnStrip ? 0.82 : 1
+      });
+    }
+
+    // sorotan kotak (dipakai buat retake di layar)
+    if (opts.highlight) {
+      const hs = frame.slots.find((x) => x.who === opts.highlight.who && x.pose === opts.highlight.pose);
+      if (hs) {
+        const x = hs.x * W, y = hs.y * H, w = hs.w * W, h = hs.h * H;
+        ctx.save();
+        traceShape(ctx, hs.shape || 'round', x + 6 * u, y + 6 * u, w - 12 * u, h - 12 * u, radius);
+        ctx.setLineDash([22 * u, 14 * u]);
+        ctx.lineWidth = 10 * u;
+        ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+        ctx.stroke();
+        ctx.strokeStyle = '#ff2e7a';
+        ctx.lineWidth = 6 * u;
+        ctx.stroke();
+        ctx.restore();
+      }
     }
     return canvas;
+  }
+
+  function traceShape(ctx, shape, x, y, w, h, r) {
+    clipShape(ctx, shape, x, y, w, h, r);
+  }
+
+  /**
+   * Overlay panduan live di atas video kamera: bentuk & bingkai kotak yang lagi difoto.
+   * Kanvas overlay berukuran 3:4 (sesuai area foto), digambar di tengah cam-frame.
+   */
+  function drawLiveOverlay(canvas, frame, slot, opts = {}) {
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    if (!slot) return;
+    const u = W / 1080;
+    const pad = 4 * u + Math.min(W, H) * 0.045;
+    const x = pad, y = pad, w = W - pad * 2, h = H - pad * 2;
+    const shape = slot.shape || 'round';
+    const radius = Math.max(0, (frame.radius ?? 22) * u);
+    const bw = Math.max(2, (slot.borderWidth || 0) * u);
+
+    ctx.save();
+    // garis luar: bayangan gelap + putih + warna bingkai
+    traceShape(ctx, shape, x, y, w, h, radius);
+    ctx.lineWidth = Math.max(10, bw + 12) * 1.1;
+    ctx.strokeStyle = 'rgba(30,15,25,0.35)';
+    ctx.stroke();
+    traceShape(ctx, shape, x, y, w, h, radius);
+    ctx.lineWidth = Math.max(8, bw + 8);
+    ctx.strokeStyle = 'rgba(255,255,255,0.95)';
+    ctx.stroke();
+    if (bw > 0) {
+      traceShape(ctx, shape, x, y, w, h, radius);
+      ctx.lineWidth = Math.max(4, bw);
+      ctx.strokeStyle = slot.borderColor || '#ffffff';
+      ctx.stroke();
+    }
+    // label kecil di pojok kiri atas
+    const label = F.labelForSlot(slot);
+    const fs = Math.max(14, Math.min(W, H) * 0.055);
+    ctx.font = `700 ${fs}px Quicksand, sans-serif`;
+    const tw = ctx.measureText(label).width;
+    const pw = tw + fs * 0.9, ph = fs * 1.5, px = x + fs * 0.5, py = y + fs * 0.5;
+    U.roundRect(ctx, px, py, pw, ph, ph / 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.fill();
+    ctx.fillStyle = '#b4456d';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, px + pw / 2, py + ph / 2 + 1);
+    ctx.restore();
   }
 
   async function exportPNG(canvas, filename) {
@@ -397,5 +511,8 @@
     U.downloadBlob(blob, filename);
   }
 
-  PB.Strip = { render, exportPNG, clearPhotoCache, drawGeneratedBg, drawDecor };
+  PB.Strip = {
+    render, exportPNG, clearPhotoCache, drawGeneratedBg, drawDecor, drawLiveOverlay,
+    drawPhotoCover, traceShape, getBackground, filterCss, captionBand
+  };
 })();

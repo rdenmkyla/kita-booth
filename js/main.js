@@ -37,6 +37,19 @@
     poseRunning: null,
     sessionPoses: 0,
     shots: emptyShots(),
+    overlayOn: true,
+    countdownSec: 3,
+    burstCount: 1,
+    ideasOn: true,
+    sfxOn: true,
+    captionText: '',
+    retakeSel: null,     // { who, pose } kotak yang dipilih buat diulang
+    retakeMode: false,
+    retakeId: null,
+    shotRev: { a: new Array(MAX_POSES).fill(0), b: new Array(MAX_POSES).fill(0) },
+    burstResolve: null,
+    burstPick: null,
+    burstTimer: null,
     customFrames: [],
     runtimeFrames: new Map(),
     incomingTransfers: new Map(),
@@ -67,6 +80,8 @@
     return a === 0 && b > 0 ? 'b' : 'a';
   }
   const mySide = () => (state.mode === 'solo' ? soloSide() : state.side);
+  // di mode online, host selalu motret kotak A dan tamu selalu motret kotak B
+  const retakeShooter = (who) => (state.mode === 'solo' ? soloSide() : who);
   function poseDone(i) {
     const slots = activeSlots();
     if (!slots.some((s) => s.pose === i)) return false;
@@ -84,6 +99,103 @@
     return Math.max(1, Math.min(MAX_POSES, n || 1));
   };
   const runningPoseTotal = () => (state.sessionPoses >= 1 && state.sessionPoses <= MAX_POSES ? state.sessionPoses : currentPoseCount());
+
+  function currentCaption() {
+    const base = (state.activeFrame && state.activeFrame.caption) || PB.Frames.normalizeCaption(null);
+    return Object.assign({}, base, { text: (state.captionText || '').trim() });
+  }
+
+  function stripFilename() {
+    const code = state.mode === 'room' && state.room ? '-' + state.room.code.toLowerCase() : '';
+    return `kita-booth-${U.todayStamp().replace(/\./g, '-')}${slugName()}${code}.png`;
+  }
+
+  function syncCaptionFromFrame(frame) {
+    const input = $('input-caption');
+    if (!input) return;
+    const ftxt = frame && frame.caption && frame.caption.text ? frame.caption.text : '';
+    if (!input.value.trim() && ftxt) {
+      input.value = ftxt.slice(0, 48);
+      state.captionText = input.value;
+    }
+  }
+
+  // Overlay panduan di kamera: kotak milik kita buat pose yang lagi jalan (atau pose 1).
+  function overlaySlot() {
+    const slots = activeSlots();
+    const side = mySide();
+    const pose = state.phase === 'running' && state.poseIndex >= 0 ? state.poseIndex : 0;
+    const mine = slots.filter((s) => s.who === side);
+    if (mine.length) {
+      if (state.retakeMode && state.retakeSel) {
+        const target = mine.find((s) => s.pose === state.retakeSel.pose);
+        if (target) return target;
+      }
+      const exact = mine.find((s) => s.pose === pose);
+      if (exact) return exact;
+      return mine.reduce((best, s) => (Math.abs(s.pose - pose) < Math.abs(best.pose - pose) ? s : best), mine[0]);
+    }
+    return slots[0];
+  }
+
+  // overlay panduan frame di atas video kamera (rasio 3:4, pas dengan area yang difoto)
+  function layoutOverlayCanvas() {
+    const camFrame = $('cam-frame');
+    const camVideo = $('camera-video');
+    const canvas = $('cam-overlay');
+    if (!camFrame || !camVideo || !canvas) return;
+    const fw = camFrame.clientWidth, fh = camFrame.clientHeight;
+    if (!fw || !fh) return;
+    const vr = camVideo.videoWidth && camVideo.videoHeight ? camVideo.videoWidth / camVideo.videoHeight : 4 / 3;
+    // video object-fit: cover di dalam cam-frame -> area 3:4 yang kelihatan (sama seperti hasil capture)
+    const frameR = fw / fh, target = 3 / 4;
+    let visW, visH;
+    if (vr > frameR) { visH = fh; visW = fh * vr; } else { visW = fw; visH = fw / vr; }
+    let ow, oh;
+    if (visW / visH > target) { oh = visH; ow = oh * target; } else { ow = visW; oh = ow / target; }
+    const cw = Math.max(1, Math.round(ow)), ch = Math.max(1, Math.round(oh));
+    if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+    canvas.style.width = cw + 'px';
+    canvas.style.height = ch + 'px';
+    canvas.style.left = Math.round((fw - cw) / 2) + 'px';
+    canvas.style.top = Math.round((fh - ch) / 2) + 'px';
+  }
+
+  function updateOverlay() {
+    const canvas = $('cam-overlay');
+    const btn = $('btn-overlay');
+    if (btn) {
+      btn.textContent = state.overlayOn ? 'Overlay: ON' : 'Overlay: OFF';
+      btn.setAttribute('aria-pressed', state.overlayOn ? 'true' : 'false');
+    }
+    if (!canvas) return;
+    const on = state.overlayOn && state.cameraReady && state.view === 'room' && !!state.activeFrame;
+    canvas.classList.toggle('hidden', !on);
+    if (!on) return;
+    try {
+      layoutOverlayCanvas();
+      PB.Strip.drawLiveOverlay(canvas, state.activeFrame, overlaySlot());
+    } catch (e) { /* diam */ }
+  }
+
+  // posisi overlay ikut berubah kalau ukuran jendela berubah
+  window.addEventListener('resize', () => { if (state.view === 'room' && state.cameraReady) updateOverlay(); });
+
+  function showIdea(idea, pose) {
+    const el = $('pose-idea');
+    if (!el) return;
+    if (!idea || !state.ideasOn) { el.classList.add('hidden'); return; }
+    el.textContent = `Ide pose ${pose + 1}: ${idea}`;
+    el.classList.remove('hidden');
+    el.style.animation = 'none';
+    void el.offsetWidth;
+    el.style.animation = '';
+  }
+
+  function hideIdea() {
+    const el = $('pose-idea');
+    if (el) el.classList.add('hidden');
+  }
 
   function localModeActive() {
     return !PB.isConfigReady() || state.forceLocal;
@@ -263,6 +375,11 @@
     state.poseRunning = null;
     state.sessionPoses = 0;
     state.shots = emptyShots();
+    state.retakeSel = null;
+    state.retakeMode = false;
+    state.retakeId = null;
+    cancelBurst();
+    hideIdea();
     state.runtimeFrames.clear();
     state.incomingTransfers.clear();
     state.frameAckWaiters.clear();
@@ -315,6 +432,7 @@
     updateDots();
     updateControls();
     renderFramePicker();
+    syncCaptionFromFrame(state.activeFrame);
     await renderStripPreview();
 
     // kalau host dan pasangan ternyata sudah masuk duluan
@@ -339,6 +457,11 @@
     state.sessionId = null;
     state.poseRunning = null;
     state.sessionPoses = 0;
+    state.retakeSel = null;
+    state.retakeMode = false;
+    state.retakeId = null;
+    cancelBurst();
+    hideIdea();
     state.phase = 'idle';
     clearTimeout(state.syncTimer);
     state.syncTimer = null;
@@ -400,8 +523,11 @@
       state.facing = PB.Camera.getFacing();
       if (ph) ph.classList.add('hidden');
       updateMirrorUI();
+      updateOverlay();
+      updateControls();
     } catch (err) {
       state.cameraReady = false;
+      updateOverlay();
       if (ph) ph.classList.remove('hidden');
       const inApp = inAppBrowser();
       if (phText) {
@@ -422,6 +548,7 @@
       const facing = await PB.Camera.switchCamera($('camera-video'));
       state.facing = facing || PB.Camera.getFacing();
       updateMirrorUI();
+      updateOverlay();
     } catch (err) {
       U.toast((err && err.message) || 'Gagal ganti kamera', 'error', 4000);
     }
@@ -457,10 +584,15 @@
     if (state.phase === 'running') {
       const total = runningPoseTotal();
       const n = state.poseIndex >= 0 && state.poseIndex < total ? state.poseIndex + 1 : '…';
-      txt = `Pose ${n}/${total} — ikuti hitungan mundur, jangan lupa senyum 😊`;
+      const idea = state.poseIndex >= 0 && state.ideasOn ? PB.Frames.poseIdea(state.sessionId, state.poseIndex) : '';
+      txt = idea
+        ? `Pose ${n}/${total} — ${idea} — ikuti hitungan mundur, jangan lupa senyum 😊`
+        : `Pose ${n}/${total} — ikuti hitungan mundur, jangan lupa senyum 😊`;
+    } else if (state.retakeMode) {
+      txt = `Retake pose ${state.retakeSel ? state.retakeSel.pose + 1 : ''}… siap-siap ya!`;
     } else if (state.phase === 'done') {
       txt = hasAnyPhoto()
-        ? 'Selesai! Unduh stripnya, atau ulangi kalau mau lebih lucu.'
+        ? 'Selesai! Unduh atau bagikan stripnya, ulangi pose tertentu lewat preview, atau mulai sesi baru.'
         : 'Sesi selesai, tapi belum ada foto yang masuk. Coba lagi ya.';
     } else if (state.mode === 'solo') {
       const soloA = activeSlots().filter((s) => s.who === 'a').length;
@@ -490,13 +622,14 @@
     const wrap = $('pose-dots');
     if (!wrap) return;
     wrap.innerHTML = '';
-    const total = state.phase === 'running' ? runningPoseTotal() : currentPoseCount();
+    const total = (state.phase === 'running' || state.retakeMode) ? runningPoseTotal() : currentPoseCount();
+    const activePose = state.retakeMode && state.retakeSel ? state.retakeSel.pose : state.poseIndex;
     for (let i = 0; i < total; i++) {
       const d = document.createElement('span');
       d.className = 'dot';
       const done = poseBothDone(i) || (state.role !== 'guest' && state.phase === 'done' && state.poseIndex > i);
       if (done) d.classList.add('done');
-      if (state.phase === 'running' && state.poseIndex === i) d.classList.add('active');
+      if ((state.phase === 'running' || state.retakeMode) && activePose === i) d.classList.add('active');
       d.title = `Pose ${i + 1}`;
       wrap.appendChild(d);
     }
@@ -530,11 +663,37 @@
     }
 
     if (dlBtn) dlBtn.disabled = running || !hasAnyPhoto();
+    const shareBtn = $('btn-share');
+    if (shareBtn) shareBtn.disabled = running || !hasAnyPhoto();
+
+    // retake: muncul setelah sesi selesai & ada foto
+    const retakeBar = $('retake-bar');
+    const canRetake = state.phase === 'done' && !running && hasAnyPhoto() && !state.retakeMode;
+    if (retakeBar) retakeBar.classList.toggle('hidden', !canRetake);
+    const retakeBtn = $('btn-retake');
+    if (retakeBtn) {
+      const sel = state.retakeSel;
+      retakeBtn.disabled = !canRetake || !sel || (state.mode === 'room' && !state.partner);
+      retakeBtn.textContent = sel ? `↻ Ulangi pose ${sel.pose + 1}` : '↻ Ulangi pose terpilih';
+    }
+    const retakeHint = $('retake-hint');
+    if (retakeHint && canRetake) {
+      const sel = state.retakeSel;
+      if (!sel) retakeHint.textContent = 'Klik kotak di preview strip buat pilih pose yang mau diulang.';
+      else if (state.mode === 'room' && !state.partner) retakeHint.textContent = 'Tunggu pasangan online lagi buat ngulang pose.';
+      else if (state.mode === 'solo') retakeHint.textContent = sel.mine ? `Pose ${sel.pose + 1} dipilih — tekan tombol buat ulang.` : 'Kotak ini bakal difoto ulang di mode solo.';
+      else retakeHint.textContent = sel.mine
+        ? `Pose ${sel.pose + 1} dipilih — tekan tombol buat ulang (kamu yang motret).`
+        : `Pose ${sel.pose + 1} dipilih — pasanganmu yang bakal motret ulang, kamu ikut hitung mundur.`;
+    }
 
     const switchBtn = $('btn-switch-cam');
     if (switchBtn) switchBtn.disabled = !state.cameraReady;
     const mirrorBtn = $('btn-mirror');
     if (mirrorBtn) mirrorBtn.disabled = !state.cameraReady;
+    const overlayBtn = $('btn-overlay');
+    if (overlayBtn) overlayBtn.disabled = !state.cameraReady;
+    updateOverlay();
   }
 
   /* ============================================================
@@ -590,7 +749,7 @@
       });
       wrap.appendChild(btn);
 
-      PB.Strip.render(c, frame, emptyShots(), { dateOn: state.dateOn }).catch(() => {});
+      PB.Strip.render(c, frame, emptyShots(), { dateOn: state.dateOn, caption: currentCaption() }).catch(() => {});
     }
     if (!frames.length) {
       wrap.innerHTML = '<p class="hint">Frame belum tersedia.</p>';
@@ -614,7 +773,11 @@
     tmp.width = PB.Frames.STRIP_W;
     tmp.height = PB.Frames.STRIP_H;
     try {
-      await PB.Strip.render(tmp, state.activeFrame, state.shots, { dateOn: state.dateOn });
+      await PB.Strip.render(tmp, state.activeFrame, state.shots, {
+        dateOn: state.dateOn,
+        caption: currentCaption(),
+        highlight: state.retakeSel && !state.retakeMode ? state.retakeSel : null
+      });
     } catch (e) {
       console.warn('[kita-booth] render strip gagal:', e);
       return;
@@ -634,6 +797,7 @@
   function applyRemoteFrame(frame) {
     if (!frame) return;
     state.activeFrame = frame;
+    syncCaptionFromFrame(frame);
     renderFramePicker();
     updateDots();
     updateStageHint();
@@ -648,6 +812,7 @@
       return;
     }
     state.activeFrame = frame;
+    syncCaptionFromFrame(frame);
     renderFramePicker();
     updateDots();
     updateStageHint();
@@ -720,6 +885,12 @@
     const fresh = state.customFrames.find((f) => f.id === frame.id) || frame;
     state.preferredFrameId = fresh.id;
     if (state.view !== 'room') return;
+    // frame yang baru disimpan/diubah: caption dari frame dipakai kalau user belum ngetik caption sendiri
+    if (fresh.caption && fresh.caption.text) {
+      state.captionText = fresh.caption.text.slice(0, 48);
+      const input = $('input-caption');
+      if (input) input.value = state.captionText;
+    }
     await chooseFrame(fresh, { broadcast: true });
   }
 
@@ -767,6 +938,8 @@
         slots: frame.slots,
         bgStyle: frame.bgStyle || null,
         decor: frame.decor || [],
+        date: frame.date || null,
+        caption: frame.caption || null,
         mime, total: base64.length, chunks
       };
 
@@ -864,6 +1037,8 @@
           slots,
           bgStyle: t.meta.bgStyle,
           decor: t.meta.decor,
+          date: t.meta.date,
+          caption: t.meta.caption,
           bgBlob: blob,
           mime: blob ? mime : ''
         });
@@ -934,24 +1109,30 @@
     });
   }
 
-  async function sendPhotoReliable(sid, pose, side, data) {
+  async function sendPhotoReliable(sid, pose, side, data, replace = false) {
     if (!state.room || state.mode !== 'room') return;
     const key = `${sid}:${pose}:${side}`;
     for (let attempt = 1; attempt <= 4; attempt++) {
       if (state.sessionId !== sid) return;
       const ackP = waitPhotoAck(key, 1700);
-      const ok = await state.room.send({ type: 'photo', sessionId: sid, pose, side, data });
+      const ok = await state.room.send(replace
+        ? { type: 'photo-replace', sessionId: sid, pose, side, data }
+        : { type: 'photo', sessionId: sid, pose, side, data });
       const acked = await ackP;
       if (acked) return;
       if (!ok) await sleep(220 * attempt);
     }
   }
 
-  async function runCountdown(sid) {
+  function sfxBeep(freq, dur) { if (state.sfxOn) U.Sfx.beep(freq, dur); }
+  function sfxShutter() { if (state.sfxOn) U.Sfx.shutter(); }
+
+  async function runCountdown(sid, secOverride) {
     const el = $('countdown');
     if (!el) return;
+    const sec = Math.max(1, Math.min(9, secOverride || state.countdownSec || 3));
     el.classList.remove('hidden');
-    for (let n = 3; n >= 1; n--) {
+    for (let n = sec; n >= 1; n--) {
       if (state.cancelFlag || state.sessionId !== sid) {
         el.classList.add('hidden');
         const e = new Error('cancelled');
@@ -962,7 +1143,7 @@
       el.classList.remove('pop');
       void el.offsetWidth;
       el.classList.add('pop');
-      U.Sfx.beep(620 + (3 - n) * 90, 0.08);
+      sfxBeep(560 + (sec - n) * 70, 0.08);
       await sleep(700);
     }
     el.classList.add('hidden');
@@ -977,13 +1158,113 @@
     setTimeout(() => f.classList.remove('go'), 520);
   }
 
-  async function runPoseLocal(sid, pose) {
-    const side = mySide();
-    if (state.shots[side][pose]) return;
+  async function captureOne(mirror) {
+    try {
+      const dataUrl = await PB.Camera.capture({ mirror, width: 720, height: 960 });
+      if (!dataUrl) throw new Error('Hasil foto kosong');
+      return dataUrl;
+    } catch (err) {
+      throw new Error(err.message || 'Gagal mengambil foto');
+    }
+  }
+
+  // Burst: ambil N foto berurutan, lalu pemain pilih yang paling bagus di layar kamera.
+  function showBurstPicker(frames) {
+    return new Promise((resolve) => {
+      const wrap = $('burst-picker');
+      if (!wrap) { resolve(0); return; }
+      state.burstResolve = resolve;
+      wrap.innerHTML = '';
+      const title = document.createElement('p');
+      title.className = 'bp-title';
+      title.textContent = 'Pilih foto terbaik buat pose ini 😊';
+      const sub = document.createElement('p');
+      sub.className = 'bp-sub';
+      sub.textContent = 'Klik salah satu foto — yang lain dibuang.';
+      const row = document.createElement('div');
+      row.className = 'bp-row';
+      frames.forEach((f, i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'bp-thumb';
+        b.dataset.burst = String(i);
+        const img = document.createElement('img');
+        img.src = f;
+        img.alt = 'Foto ' + (i + 1);
+        const lab = document.createElement('span');
+        lab.textContent = 'Pilih #' + (i + 1);
+        b.append(img, lab);
+        row.appendChild(b);
+      });
+      wrap.append(title, sub, row);
+      wrap.classList.remove('hidden');
+      const finish = (idx) => {
+        if (state.burstResolve !== resolve) return;
+        state.burstResolve = null;
+        clearTimeout(state.burstTimer);
+        wrap.classList.add('hidden');
+        wrap.innerHTML = '';
+        resolve(idx);
+      };
+      state.burstPick = finish;
+      row.addEventListener('click', (ev) => {
+        const b = ev.target.closest('[data-burst]');
+        if (b) finish(parseInt(b.dataset.burst, 10) || 0);
+      });
+      // kalau nggak milih dalam 12 detik, otomatis pakai foto terakhir
+      state.burstTimer = setTimeout(() => finish(frames.length - 1), 12000);
+    });
+  }
+
+  function cancelBurst() {
+    if (state.burstPick) {
+      const fn = state.burstPick;
+      state.burstPick = null;
+      fn(-1);
+    }
+  }
+
+  async function runBurstCapture(sid) {
+    const n = Math.max(1, Math.min(5, state.burstCount || 1));
+    if (n <= 1) {
+      doFlash();
+      sfxShutter();
+      return await captureOne(state.mirror);
+    }
+    const frames = [];
+    for (let i = 0; i < n; i++) {
+      if (state.cancelFlag || state.sessionId !== sid) return null;
+      doFlash();
+      sfxShutter();
+      frames.push(await captureOne(i % 2 ? !state.mirror : state.mirror));
+      if (i < n - 1) await sleep(380);
+    }
+    if (state.cancelFlag || state.sessionId !== sid) return null;
+    const idx = await showBurstPicker(frames);
+    if (idx < 0 || state.cancelFlag || state.sessionId !== sid) return null;
+    return frames[idx] || frames[0];
+  }
+
+  function publishShot(side, pose, dataUrl) {
+    state.shots[side][pose] = dataUrl;
+    state.shotRev[side][pose]++;
+    renderStripPreview();
+    updateDots();
+    updateControls();
+  }
+
+  async function runPoseLocal(sid, pose, opts = {}) {
+    const side = opts.side || mySide();
+    const retake = !!opts.retake;
+    if (state.shots[side][pose] && !retake) return;
     // sisi ini nggak punya kotak di pose tersebut -> nggak perlu motret
     if (!sideHasPose(side, pose)) return;
     if (!state.cameraReady || !PB.Camera.isRunning()) {
       throw new Error('Kamera belum siap — pose ini dilewati.');
+    }
+    if (!retake) {
+      const idea = state.ideasOn ? PB.Frames.poseIdea(state.sessionId, pose) : '';
+      showIdea(idea, pose);
     }
     await runCountdown(sid);
     if (state.cancelFlag || state.sessionId !== sid) {
@@ -991,30 +1272,26 @@
       e.cancelled = true;
       throw e;
     }
-    doFlash();
-    U.Sfx.shutter();
     let dataUrl;
     try {
-      dataUrl = await PB.Camera.capture({ mirror: state.mirror, width: 720, height: 960 });
-      if (!dataUrl) throw new Error('Hasil foto kosong');
+      dataUrl = await runBurstCapture(sid);
     } catch (err) {
       throw new Error(err.message || 'Gagal mengambil foto');
     }
     if (state.cancelFlag || state.sessionId !== sid) return;
-    if (!state.shots[side][pose]) {
-      state.shots[side][pose] = dataUrl;
-      renderStripPreview();
-      updateDots();
-    }
+    if (!dataUrl) return;
+    publishShot(side, pose, dataUrl);
     if (state.mode === 'room') {
-      sendPhotoReliable(sid, pose, side, dataUrl).catch((e) => console.error('[kita-booth] sendPhoto:', e));
+      sendPhotoReliable(sid, pose, side, dataUrl, retake).catch((e) => console.error('[kita-booth] sendPhoto:', e));
     }
   }
 
-  function launchPose(sid, pose) {
-    if (state.poseRunning === pose) return;
-    state.poseRunning = pose;
-    runPoseLocal(sid, pose)
+  function launchPose(sid, pose, opts = {}) {
+    if (!opts.retake) {
+      if (state.poseRunning === pose) return;
+      state.poseRunning = pose;
+    }
+    runPoseLocal(sid, pose, opts)
       .catch((err) => {
         if (err && err.cancelled) return;
         U.toast(err && err.message ? err.message : 'Gagal mengambil foto', 'error', 4000);
@@ -1092,6 +1369,9 @@
     state.phase = 'running';
     state.poseIndex = -1;
     state.poseRunning = null;
+    state.retakeSel = null;
+    state.retakeMode = false;
+    state.retakeId = null;
     state.sessionPoses = currentPoseCount();
     state.photoAckWaiters.clear();
     state.shots = emptyShots();
@@ -1115,9 +1395,14 @@
   }
 
   async function cancelSession() {
-    if (state.phase !== 'running') return;
+    if (state.phase !== 'running' && !state.retakeMode) return;
     const sid = state.sessionId;
     state.cancelFlag = true;
+    cancelBurst();
+    hideIdea();
+    const wasRetake = state.retakeMode;
+    state.retakeMode = false;
+    state.retakeId = null;
     state.phase = 'idle';
     state.sessionId = null;
     state.poseIndex = -1;
@@ -1132,12 +1417,16 @@
     updateStageHint();
     updateControls();
     await renderStripPreview();
-    U.toast('Sesi dibatalkan.', 'info', 2200);
+    U.toast(wasRetake ? 'Retake dibatalkan.' : 'Sesi dibatalkan.', 'info', 2200);
   }
 
   async function finishSession() {
     if (state.view !== 'room') return;
+    cancelBurst();
+    hideIdea();
     state.phase = 'done';
+    state.retakeMode = false;
+    state.retakeId = null;
     state.poseIndex = -1;
     state.poseRunning = null;
     const cd = $('countdown');
@@ -1170,24 +1459,184 @@
     U.toast('Sesi selesai! Stripnya siap diunduh ✨', 'success', 3200);
   }
 
+  async function renderStripToCanvas() {
+    const tmp = document.createElement('canvas');
+    tmp.width = PB.Frames.STRIP_W;
+    tmp.height = PB.Frames.STRIP_H;
+    await PB.Strip.render(tmp, state.activeFrame, state.shots, { dateOn: state.dateOn, caption: currentCaption() });
+    return tmp;
+  }
+
   async function downloadStrip() {
     if (!hasAnyPhoto()) {
       U.toast('Belum ada foto buat diunduh.', 'info');
       return;
     }
     try {
-      const tmp = document.createElement('canvas');
-      tmp.width = PB.Frames.STRIP_W;
-      tmp.height = PB.Frames.STRIP_H;
-      await PB.Strip.render(tmp, state.activeFrame, state.shots, { dateOn: state.dateOn });
+      const tmp = await renderStripToCanvas();
       const blob = await U.canvasToBlob(tmp, 'image/png');
-      const code = state.mode === 'room' && state.room ? '-' + state.room.code.toLowerCase() : '';
-      const filename = `kita-booth-${U.todayStamp().replace(/\./g, '-')}${slugName()}${code}.png`;
-      U.downloadBlob(blob, filename);
+      U.downloadBlob(blob, stripFilename());
       U.toast('Strip PNG terunduh 🎉', 'success', 2400);
     } catch (err) {
       console.error('[kita-booth] download:', err);
       U.toast('Gagal membuat file PNG: ' + (err.message || err), 'error');
+    }
+  }
+
+  // Bagikan / simpan ke Galeri lewat Web Share API (HP), fallback unduh PNG.
+  async function shareStrip() {
+    if (!hasAnyPhoto()) {
+      U.toast('Belum ada foto buat dibagikan.', 'info');
+      return;
+    }
+    try {
+      const tmp = await renderStripToCanvas();
+      const blob = await U.canvasToBlob(tmp, 'image/png');
+      const filename = stripFilename();
+      const file = new File([blob], filename, { type: 'image/png' });
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: 'kita·booth', text: 'Strip foto kita 💕' });
+          U.toast('Strip dibagikan 🎉', 'success', 2200);
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+          console.warn('[kita-booth] share gagal, fallback unduh:', err);
+        }
+      }
+      U.downloadBlob(blob, filename);
+      U.toast('Browser ini belum support share langsung — PNG diunduh. Di HP, simpan ke Galeri dari folder Unduhan ya.', 'info', 4200);
+    } catch (err) {
+      console.error('[kita-booth] share:', err);
+      U.toast('Gagal membagikan strip: ' + (err.message || err), 'error');
+    }
+  }
+
+  /* ============================================================
+   *  Retake 1 pose (setelah sesi selesai)
+   * ============================================================ */
+  function waitRetakeDone(sid, side, pose, revBefore, timeoutMs) {
+    return new Promise((resolve) => {
+      const t0 = performance.now();
+      const tick = () => {
+        if (state.cancelFlag || state.sessionId !== sid) { resolve(false); return; }
+        if (state.shotRev[side][pose] > revBefore) { resolve(true); return; }
+        if (performance.now() - t0 > timeoutMs) { resolve(false); return; }
+        setTimeout(tick, 120);
+      };
+      tick();
+    });
+  }
+
+  async function finishRetake(ok) {
+    state.retakeMode = false;
+    state.retakeId = null;
+    state.cancelFlag = false;
+    state.phase = state.view === 'room' ? 'done' : 'idle';
+    state.sessionId = null;
+    state.poseIndex = -1;
+    state.poseRunning = null;
+    const cd = $('countdown');
+    if (cd) cd.classList.add('hidden');
+    updateDots();
+    updateControls();
+    updateStageHint();
+    await renderStripPreview();
+    if (ok) U.toast('Pose berhasil diulang ✨', 'success', 2400);
+    else U.toast('Pose belum berhasil diulang — coba lagi ya.', 'info', 2800);
+  }
+
+  async function startRetake() {
+    if (state.phase === 'running' || state.retakeMode) return;
+    const sel = state.retakeSel;
+    if (!sel) return;
+    const side = retakeShooter(sel.who);
+    if (!state.cameraReady) { U.toast('Kamera belum siap.', 'error'); return; }
+    if (state.mode === 'room' && !state.partner) { U.toast('Pasangan harus online buat ulangi pose di mode room.', 'info', 3000); return; }
+    const pose = sel.pose;
+    const slot = activeSlots().find((s) => s.who === side && s.pose === pose);
+    if (!slot) { U.toast('Kotak itu nggak ada di frame aktif.', 'info', 2600); return; }
+
+    U.Sfx.unlock();
+    cancelBurst();
+    const revBefore = state.shotRev[side][pose];
+    const rid = U.uid(12);
+    state.sessionId = rid;
+    state.cancelFlag = false;
+    state.retakeMode = true;
+    state.retakeId = rid;
+    state.phase = 'running';
+    state.poseIndex = pose;
+    state.poseRunning = null;
+    state.sessionPoses = currentPoseCount();
+    state.photoAckWaiters.clear();
+    await renderStripPreview();
+    updateDots();
+    updateStageHint();
+    updateControls();
+
+    const partnerOnline = state.mode === 'room' && !!state.partner;
+    const mine = side === mySide();
+    if (partnerOnline) {
+      await state.room.send({ type: 'retake-start', sessionId: rid, pose, total: state.sessionPoses, side }).catch(() => {});
+    }
+    if (mine) {
+      await runPoseLocal(rid, pose, { retake: true, side }).catch((err) => { if (!err.cancelled) U.toast(err.message || 'Gagal mengambil foto', 'error'); });
+    } else {
+      // sisi pasangan yang motret: kita cuma lihat hitungan mundur & tunggu foto barunya masuk
+      await runCountdown(rid).catch(() => {});
+    }
+    if (state.cancelFlag || state.sessionId !== rid) {
+      if (state.retakeMode) await finishRetake(false);
+      return;
+    }
+    const ok = await waitRetakeDone(rid, side, pose, revBefore, state.burstCount > 1 ? 16000 : 10000);
+    if (state.cancelFlag || state.sessionId !== rid) {
+      if (state.retakeMode) await finishRetake(false);
+      return;
+    }
+    if (partnerOnline) await state.room.send({ type: 'retake-done', sessionId: rid, ok }).catch(() => {});
+    await finishRetake(ok);
+  }
+
+  // Dipanggil di kedua sisi (pembuat room / pasangan) saat ada permintaan retake.
+  function onRetakeStart(msg) {
+    if (state.view !== 'room' || state.mode !== 'room') return;
+    const pose = Number(msg.pose);
+    if (!Number.isInteger(pose) || pose < 0 || pose >= MAX_POSES) return;
+    const total = Number(msg.total);
+    const side = msg.side === 'b' ? 'b' : (msg.side === 'a' ? 'a' : null);
+    cancelBurst();
+    hideIdea();
+    state.sessionId = msg.sessionId;
+    state.cancelFlag = false;
+    state.retakeMode = true;
+    state.retakeId = msg.sessionId;
+    state.phase = 'running';
+    state.poseIndex = pose;
+    state.poseRunning = null;
+    state.sessionPoses = Number.isInteger(total) && total >= 1 && total <= MAX_POSES ? total : currentPoseCount();
+    state.photoAckWaiters.clear();
+    updateDots();
+    updateStageHint();
+    updateControls();
+    // permintaan retake dari pasangan: siapa yang motret ikut sisi kotaknya (A = host, B = tamu)
+    const mine = retakeShooter(side) === mySide();
+    const partnerName = state.partner ? state.partner.name : 'Pasangan';
+    if (mine) {
+      U.toast(`${partnerName} minta kamu mengulang pose ${pose + 1} — siap-siap!`, 'info', 3000);
+      launchPose(state.sessionId, pose, { retake: true, side });
+    } else {
+      const actor = state.role === 'host' ? 'Kamu' : partnerName;
+      U.toast(`${actor} mengulang pose ${pose + 1} — ikuti hitungan mundurnya!`, 'info', 2600);
+      runCountdown(state.sessionId).catch(() => {});
+    }
+  }
+
+  async function onRetakeDone(msg) {
+    if (state.view !== 'room') return;
+    if (state.retakeMode && msg.sessionId === state.sessionId) {
+      await finishRetake(msg.ok !== false);
     }
   }
 
@@ -1201,6 +1650,11 @@
     state.phase = 'running';
     state.poseIndex = -1;
     state.poseRunning = null;
+    state.retakeMode = false;
+    state.retakeId = null;
+    state.retakeSel = null;
+    cancelBurst();
+    hideIdea();
     const total = Number(msg.total);
     state.sessionPoses = Number.isInteger(total) && total >= 1 && total <= MAX_POSES ? total : currentPoseCount();
     state.photoAckWaiters.clear();
@@ -1227,6 +1681,11 @@
       state.phase = 'running';
       state.poseIndex = -1;
       state.poseRunning = null;
+      state.retakeMode = false;
+      state.retakeId = null;
+      state.retakeSel = null;
+      cancelBurst();
+      hideIdea();
       state.sessionPoses = Number.isInteger(total) && total >= 1 && total <= MAX_POSES ? total : currentPoseCount();
       state.photoAckWaiters.clear();
       state.shots = emptyShots();
@@ -1258,9 +1717,25 @@
     }
     if (!state.shots[side] || !state.shots[side][pose]) {
       state.shots[side][pose] = msg.data;
+      state.shotRev[side][pose]++;
       renderStripPreview();
       updateDots();
     }
+  }
+
+  // Terima foto hasil retake dari pasangan (selalu menimpa foto lama).
+  function onPhotoReplace(msg) {
+    if (msg.sessionId !== state.sessionId) return;
+    const side = msg.side, pose = Number(msg.pose);
+    if ((side !== 'a' && side !== 'b') || !Number.isInteger(pose) || pose < 0 || pose >= MAX_POSES) return;
+    if (typeof msg.data !== 'string' || !msg.data.startsWith('data:image/')) return;
+    if (state.mode === 'room' && state.room) {
+      state.room.send({ type: 'photo-ack', sessionId: msg.sessionId, pose, side }).catch(() => {});
+    }
+    state.shots[side][pose] = msg.data;
+    state.shotRev[side][pose]++;
+    renderStripPreview();
+    updateDots();
   }
 
   function onRemoteCancel(msg) {
@@ -1303,6 +1778,9 @@
       case 'session-start': await onSessionStart(msg); break;
       case 'pose': await onPose(msg); break;
       case 'photo': onPhoto(msg); break;
+      case 'photo-replace': onPhotoReplace(msg); break;
+      case 'retake-start': onRetakeStart(msg); break;
+      case 'retake-done': await onRetakeDone(msg); break;
       case 'photo-ack': {
         const entry = state.photoAckWaiters.get(`${msg.sessionId}:${msg.pose}:${msg.side}`);
         if (entry) entry.resolve();
@@ -1311,7 +1789,7 @@
       case 'need-photo': {
         if (msg.sessionId === state.sessionId && msg.side === mySide()) {
           const data = state.shots[state.side] && state.shots[state.side][msg.pose];
-          if (data) sendPhotoReliable(msg.sessionId, msg.pose, state.side, data).catch(() => {});
+          if (data) sendPhotoReliable(msg.sessionId, msg.pose, state.side, data, !!state.retakeMode).catch(() => {});
         }
         break;
       }
@@ -1418,15 +1896,95 @@
     $('btn-start').addEventListener('click', startSession);
     $('btn-cancel').addEventListener('click', cancelSession);
     $('btn-download').addEventListener('click', downloadStrip);
+    $('btn-share').addEventListener('click', shareStrip);
+    $('btn-retake').addEventListener('click', startRetake);
     $('btn-open-editor').addEventListener('click', () => PB.FrameEditor.open());
 
     $('btn-mirror').addEventListener('click', () => { state.mirror = !state.mirror; updateMirrorUI(); });
     $('btn-switch-cam').addEventListener('click', switchCamera);
+    $('btn-overlay').addEventListener('click', () => { state.overlayOn = !state.overlayOn; updateOverlay(); updateControls(); });
     $('cam-placeholder').addEventListener('click', () => { if (!state.cameraReady) startCamera(); });
+
+  // klik kotak di preview strip = pilih pose buat di-retake (pointer events biar jalan di mouse & sentuhan)
+  let stripDown = null;
+  $('strip-canvas').addEventListener('pointerdown', (ev) => { stripDown = { x: ev.clientX, y: ev.clientY }; });
+  $('strip-canvas').addEventListener('pointerup', (ev) => {
+    if (!stripDown) return;
+    const moved = Math.hypot(ev.clientX - stripDown.x, ev.clientY - stripDown.y);
+    stripDown = null;
+    if (moved > 14) return;
+    if (state.phase !== 'done') return;
+    const c = $('strip-canvas');
+    const rect = c.getBoundingClientRect();
+    const nx = (ev.clientX - rect.left) / rect.width;
+    const ny = (ev.clientY - rect.top) / rect.height;
+    const slots = activeSlots();
+    let hit = null;
+    for (const s of slots) {
+      if (nx >= s.x && nx <= s.x + s.w && ny >= s.y && ny <= s.y + s.h) { hit = s; break; }
+    }
+    if (!hit) { state.retakeSel = null; updateControls(); renderStripPreview(); return; }
+    const mine = retakeShooter(hit.who) === mySide();
+    state.retakeSel = { who: hit.who, pose: hit.pose, mine };
+    updateControls();
+    renderStripPreview();
+  });
 
     $('toggle-date').addEventListener('change', (ev) => {
       applyDateOn(!!ev.target.checked, { broadcast: true });
     });
+
+    // caption custom (disimpan di localStorage biar nggak hilang)
+    const capInput = $('input-caption');
+    if (capInput) {
+      const savedCap = storageGet('pb-caption');
+      if (savedCap) { capInput.value = savedCap.slice(0, 48); state.captionText = capInput.value; }
+      capInput.addEventListener('input', () => {
+        state.captionText = capInput.value.slice(0, 48);
+        storageSet('pb-caption', state.captionText);
+        renderStripPreview();
+      });
+    }
+
+    // opsi sesi
+    const selCountdown = $('sel-countdown');
+    if (selCountdown) {
+      const saved = parseInt(storageGet('pb-countdown') || '3', 10);
+      if ([3, 5, 7].includes(saved)) { state.countdownSec = saved; selCountdown.value = String(saved); }
+      selCountdown.addEventListener('change', () => { state.countdownSec = parseInt(selCountdown.value, 10) || 3; storageSet('pb-countdown', String(state.countdownSec)); });
+    }
+    const selBurst = $('sel-burst');
+    if (selBurst) {
+      const saved = parseInt(storageGet('pb-burst') || '1', 10);
+      if ([1, 3].includes(saved)) { state.burstCount = saved; selBurst.value = String(saved); }
+      selBurst.addEventListener('change', () => { state.burstCount = parseInt(selBurst.value, 10) || 1; storageSet('pb-burst', String(state.burstCount)); });
+    }
+    const tgIdeas = $('toggle-ideas');
+    if (tgIdeas) {
+      state.ideasOn = storageGet('pb-ideas') !== '0';
+      tgIdeas.checked = state.ideasOn;
+      tgIdeas.addEventListener('change', () => { state.ideasOn = !!tgIdeas.checked; storageSet('pb-ideas', state.ideasOn ? '1' : '0'); updateStageHint(); if (!state.ideasOn) hideIdea(); });
+    }
+    const tgSfx = $('toggle-sfx');
+    if (tgSfx) {
+      state.sfxOn = storageGet('pb-sfx') !== '0';
+      tgSfx.checked = state.sfxOn;
+      tgSfx.addEventListener('change', () => { state.sfxOn = !!tgSfx.checked; storageSet('pb-sfx', state.sfxOn ? '1' : '0'); });
+    }
+
+    // tombol burst picker juga bisa pakai keyboard angka 1..5
+    document.addEventListener('keydown', (ev) => {
+      if (!state.burstPick) return;
+      if (/^[1-5]$/.test(ev.key)) { state.burstPick(parseInt(ev.key, 10) - 1); }
+      else if (ev.key === 'Escape') { cancelBurst(); }
+    });
+
+    // service worker buat PWA / offline shell (cuma di https atau localhost)
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch((e) => console.warn('[kita-booth] SW gagal daftar:', e && e.message));
+      });
+    }
 
     window.addEventListener('beforeunload', () => {
       if (state.room) { try { state.room.leave(); } catch (e) { /* diam */ } }
@@ -1438,7 +1996,8 @@
       chooseFrame,
       onFrameSaved,
       reloadCustomFrames,
-      isSessionActive: () => state.view === 'room'
+      isSessionActive: () => state.view === 'room',
+      getState: () => state
     };
 
     const savedName = storageGet('pb-name');

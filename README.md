@@ -8,7 +8,7 @@ Photobooth online **100% gratis** buat kalian berdua yang lagi LDR. Berdua beda 
 - **Foto nggak disimpan di server mana pun.** Foto dan frame cuma "lewat" sebentar, langsung hilang setelah sesi/room ditutup.
 - **Tanpa desain berhak cipta.** Semua 4 frame bawaan digambar sendiri pakai Canvas.
 
-> **Status:** sudah dites end-to-end di Chrome untuk **Mode Solo**, **Mode lokal (2 tab)**, **Mode online lewat proyek Supabase sungguhan** (bikin room, gabung, sinkron frame & tanggal dua arah, sesi pose, unduh PNG 1080×2700, kirim frame custom 7 potongan, pasangan keluar lalu gabung lagi), editor **Frame Custom** (latar bawaan & upload gambar, tambah/hapus/duplikat kotak, bentuk/bingkai/filter foto, stiker & teks, gaya tanggal, undo/redo, frame asimetris, sesi yang ikut menyesuaikan jumlah pose), dan tampilan mobile. Panduan hosting tersedia untuk **Netlify (Drop)** maupun **GitHub Pages**.
+> **Status:** sudah dites end-to-end di Chrome untuk **Mode Solo**, **Mode lokal (2 tab)**, **Mode online lewat proyek Supabase sungguhan** (bikin room, gabung, sinkron frame & tanggal dua arah, sesi pose, ide pose acak, retake 1 pose dari dua sisi, unduh PNG 1080×2700, kirim frame custom 7 potongan, pasangan keluar lalu gabung lagi), editor **Frame Custom** (grid + magnet + rapikan otomatis, input posisi presisi, 8 template siap pakai, latar bawaan & upload gambar, tambah/hapus/duplikat kotak, bentuk/bingkai/filter/crop foto, stiker & teks, gaya tanggal & caption, undo/redo, frame asimetris, sesi yang ikut menyesuaikan jumlah pose), burst 3 foto pilih terbaik, bagikan/simpan ke Galeri, overlay frame + hitungan mundur di kamera, PWA/offline shell, dan tampilan mobile. Panduan hosting tersedia untuk **Netlify (Drop)** maupun **GitHub Pages**.
 
 **Link:**
 - 🌐 Situs online: <https://kita-booth.netlify.app>
@@ -37,15 +37,21 @@ Photobooth online **100% gratis** buat kalian berdua yang lagi LDR. Berdua beda 
 | Fitur | Keterangan |
 | --- | --- |
 | Mode online (2 perangkat) | Pembuat room dapat kode 8 karakter (contoh `ABCD-2345`), pasangan tinggal gabung pakai kode itu. |
-| Pose serentak | Hitung mundur 3-2-1 jalan bareng di dua perangkat; frame bawaan 4 pose, frame custom ikut jumlah kotak/pose yang kamu atur (1–8 pose per sisi). |
-| Strip 1080×2700 | Kolom kiri = pembuat room, kolom kanan = pasangan. Hasil akhir diunduh PNG resolusi penuh. |
+| Pose serentak | Hitung mundur jalan bareng di dua perangkat (bisa 3 / 5 / 7 detik); frame bawaan 4 pose, frame custom ikut jumlah kotak/pose yang kamu atur (1–8 pose per sisi). |
+| Ide pose acak | Tiap pose dapat ide pose seru yang sama di dua perangkat (mis. "Peace sign ✌️", "Peluk bantal 🧸") — bisa dimatikan. |
+| Foto per pose | Pilih 1 foto atau **3 foto (burst)** lalu pilih yang paling bagus sebelum masuk strip. |
+| Retake 1 pose | Setelah sesi selesai, klik kotak di preview strip lalu **Ulangi pose**. Di mode online, pasangan otomatis ikut motret ulang (kamu bisa minta pasangan mengulang kotaknya, atau minta dia menemani hitung mundur saat kamu mengulang). |
+| Strip 1080×2700 | Kolom kiri = pembuat room, kolom kanan = pasangan. Hasil akhir diunduh PNG resolusi penuh, **atau dibagikan / disimpan ke Galeri** lewat tombol **📤 Bagikan / Simpan** (Web Share API di HP). |
+| Caption & tanggal | Stempel tanggal otomatis (bisa dimatikan) + **caption custom** di bawah strip (mis. `Rani & Bima 💕`). Pilihan tanggal, caption, dan frame ikut tersinkron ke pasangan. |
+| Overlay kamera | Panduan bentuk & bingkai kotak yang lagi difoto tampil langsung di atas video kamera, mengikuti bingkai frame yang aktif — bisa dimatikan. |
 | 4 frame bawaan | Strawberry Milk, Coquette Bow, Y2K Chrome, Korean Clean 4-Cut. Semua digambar orisinal dengan Canvas. |
-| Stempel tanggal otomatis | Bisa dimatikan; pilihan tanggal & frame ikut tersinkron ke pasangan. |
+| 8 template siap pakai | Love Letter, Coquette Bow, Y2K Glow, Korean Minimal, Midnight Elegant (3 pose), Mint Fresh (2 pose), Sunset Peach (6 pose), Cute Bear — sekali klik langsung jadi frame utuh (latar, kotak, hiasan, caption, tanggal), tinggal diedit. |
 | Frame custom | Bebas bikin frame sendiri: upload gambar (PNG/JPG/WebP maks 5 MB) **atau** pakai 8 palet latar + 8 pola bawaan tanpa upload. Jumlah kotak fleksibel (1–16 kotak, maks 8 pose per sisi), simpan di browser, otomatis dikirim ke pasangan saat room online. |
-| Editor frame lengkap | **Tambah / hapus / duplikat kotak**, **layout cepat 1–8 pose**, geser & resize kotak, **bentuk kotak** (membulat, kotak, lingkaran/oval, hati), **bingkai** (warna & tebal), bayangan, **filter foto** (hitam putih, warm, cool, pink, vintage, faded, vivid), fit cover/contain, **stiker emoji & teks** bebas (geser, ukuran, putar, font, warna), **gaya stempel tanggal**, **undo/redo**, unduh template PNG 1080×2700 sesuai kotak, ekspor/impor `.pbframe`. |
+| Editor frame lengkap | **Grid + magnet (snap)** ke tengah/grid/tepi kotak lain + garis bantu sejajar, **🧹 Rapikan otomatis**, **tengah kanan-kiri / atas-bawah**, **samakan pasangan A↔B**, **input posisi & ukuran presisi (px)**, **tambah / hapus / duplikat kotak**, **layout cepat 1–8 pose**, resize dengan **Shift** (kunci rasio 3:4) atau **Alt** (dari tengah), **bentuk kotak** (membulat, kotak, lingkaran/oval, hati), **bingkai** (warna & tebal), bayangan, **filter foto** (hitam putih, warm, cool, pink, vintage, faded, vivid), fit cover/contain, **posisi crop** (atas/tengah/bawah), **stiker emoji & teks** bebas (geser, ukuran, putar, font, warna), **gaya stempel tanggal & caption**, **undo/redo**, unduh template PNG 1080×2700 sesuai kotak, ekspor/impor `.pbframe`. |
 | Mode Solo | Buat tes cepat atau kalau mau foto sendiri (kolom A terisi, kolom B placeholder). |
 | Mode lokal | Tanpa Supabase: `Buat Room` / `Gabung` jalan lewat `BroadcastChannel` — cuma buat 2 tab di browser yang sama. |
-| Kamera | Mirror on/off, ganti kamera depan/belakang (kalau perangkat mendukung), fallback pesan ramah kalau kamera diblokir (termasuk browser dalam aplikasi seperti Instagram/TikTok). |
+| Kamera | Mirror on/off, ganti kamera depan/belakang (kalau perangkat mendukung), overlay panduan frame, suara hitungan & shutter on/off, fallback pesan ramah kalau kamera diblokir (termasuk browser dalam aplikasi seperti Instagram/TikTok). |
+| PWA / offline | Bisa di-install ke home screen (Android/desktop) lewat menu browser; shell aplikasi (HTML/CSS/JS/font/ikon) di-cache service worker jadi tetap kebuka walau internet putus (room online & Supabase tetap butuh internet). |
 | Tahan gangguan | Foto pakai ack + retry otomatis, frame custom dikirim per-chunk dengan konfirmasi, kalau koneksi putus strip yang sudah jadi tetap bisa diunduh. |
 
 ---
@@ -218,13 +224,14 @@ Catatan:
 1. Berdua buka alamat website.
 2. **Pembuat room** (boleh siapa saja): isi nama → **Buat Room** → salin kode 8 karakter → kirim ke pasangan.
 3. **Pasangan**: isi nama → tempel kode di kolom `KODE ROOM` → **Gabung**. Kalau muncul "Pembuat room terputus", cek kodenya atau pastikan pembuat room masih membuka room-nya.
-4. Begitu badge di kamera hijau (*Terhubung · Nama*), kalian bisa saling ganti frame dan toggle tanggal — pilihan di satu sisi langsung diikuti sisi lain.
-5. **Pembuat room** menekan **Mulai 4 Pose** (frame bawaan) atau **Mulai N Pose** (frame custom). Di layar kalian berdua muncul hitungan mundur 3-2-1, lalu otomatis jepret pose 1, jeda sebentar, lanjut pose berikutnya sampai semua kotak foto frame terisi.
-6. Setelah selesai: cek strip di panel **Hasil Strip** lalu tekan **Unduh PNG**. Nama file: `kita-booth-TANGGAL-nama-kode.png`.
+4. Begitu badge di kamera hijau (*Terhubung · Nama*), kalian bisa saling ganti frame, toggle tanggal, dan caption — pilihan di satu sisi langsung diikuti sisi lain. Di panel **Pilih Frame** juga ada opsi sesi: durasi hitung mundur (3/5/7 detik), foto per pose (1 atau 3 burst), ide pose acak, dan suara hitungan/shutter. Tombol **Overlay** di kamera buat nampilin/menyembunyikan panduan bingkai.
+5. **Pembuat room** menekan **Mulai 4 Pose** (frame bawaan) atau **Mulai N Pose** (frame custom). Di layar kalian berdua muncul ide pose + hitungan mundur, lalu otomatis jepret pose 1, jeda sebentar, lanjut pose berikutnya sampai semua kotak foto frame terisi. Kalau pakai mode burst 3 foto, setelah jepret akan muncul 3 thumbnail — klik yang paling bagus.
+6. Setelah selesai: cek strip di panel **Hasil Strip**, lalu tekan **⬇ Unduh PNG** atau **📤 Bagikan / Simpan** (di HP: menu share → Simpan ke Galeri / kirim ke aplikasi lain; kalau browser belum mendukung, file otomatis diunduh). Nama file: `kita-booth-TANGGAL-nama-kode.png`.
+7. Kurang pas di satu pose? **Klik kotak di preview strip** lalu tekan **↻ Ulangi pose N**. Di mode online, kalau yang diklik kotak pasangan, dia yang akan motret ulang (kamu ikut hitungan mundur); kalau kotakmu sendiri, kamu yang motret ulang dan pasangan ikut menemani hitungan mundur. Pasangan juga bisa memulai retake dari sisinya sendiri.
 
 ### Mode Solo
 
-Klik **Langsung Mode Solo →** di lobby (nama boleh diisi atau dikosongkan). Cocok buat tes kamera/frame. Kolom kiri (A) terisi fotomu, kolom kanan (B) tetap placeholder.
+Klik **Langsung Mode Solo →** di lobby (nama boleh diisi atau dikosongkan). Cocok buat tes kamera/frame. Kolom kiri (A) terisi fotomu, kolom kanan (B) tetap placeholder. Semua fitur sesi (ide pose, burst, retake, overlay, caption, bagikan) jalan juga di mode ini.
 
 ### Mode lokal (2 tab di browser yang sama)
 
@@ -238,7 +245,13 @@ Kalau `js/config.js` belum diisi (atau ada `?local=1`), tombol **Buat Room** dan
 
 - Pembuat room bisa menekan **Batalkan** saat sesi berjalan (pasangan ikut dibatalkan).
 - Kalau pasangan keluar di tengah sesi, strip yang sudah terkumpul tetap bisa diunduh; slot yang belum terisi ditandai placeholder.
-- Setelah selesai, tombol berubah jadi **Ulangi 4 Pose** (atau **Ulangi N Pose** sesuai frame custom yang aktif) buat sesi baru.
+- Setelah selesai, tombol berubah jadi **Ulangi 4 Pose** (atau **Ulangi N Pose** sesuai frame custom yang aktif) buat sesi baru. Kalau cuma mau mengulang satu pose, pakai **↻ Ulangi pose N** lewat klik kotak di preview strip.
+
+### Install sebagai aplikasi (PWA / offline)
+
+- Di Chrome/Edge (Android/desktop): menu browser → **Install app / Tambahkan ke layar utama**. Di iPhone (Safari): **Share → Add to Home Screen**.
+- Setelah pertama kali dibuka, shell aplikasi (HTML, CSS, JS, ikon, font) disimpan service worker (`sw.js`), jadi kalau internet putus aplikasi tetap kebuka dan editor frame tetap bisa dipakai. Room online, Supabase, dan pengiriman foto tetap butuh internet.
+- Waktu online, service worker selalu ambil versi terbaru dari server dulu (network-first), jadi update dari GitHub/Netlify langsung kepakai di buka berikutnya.
 
 ---
 
@@ -246,26 +259,31 @@ Kalau `js/config.js` belum diisi (atau ada `?local=1`), tombol **Buat Room** dan
 
 Tombol **+ Frame Custom** di room (atau **🎨 Bikin / kelola frame custom** di lobby) membuka editor. Semua frame tersimpan **hanya di browser kamu** (IndexedDB), bukan di server.
 
+0. **Template siap pakai** — deretan kartu di paling atas editor (Love Letter, Coquette Bow, Y2K Glow, Korean Minimal, Midnight Elegant, Mint Fresh, Sunset Peach, Cute Bear). Klik satu kartu → latar, jumlah & gaya kotak, stiker/teks, caption, tanggal, dan sudut kotak langsung terpasang; tinggal edit dan simpan (boleh diganti gambar upload juga).
 1. **Latar frame** — pilih salah satu:
    - **Upload gambar** PNG/JPG/WebP, maksimal 5 MB, disarankan rasio 2:5 (mis. 1080×2700). Gambar otomatis dipotong cover ke 1080×2700 dan dikompres ke WebP (fallback PNG kalau browser nggak bisa bikin WebP) biar ringan dikirim. Tombol **Pakai latar bawaan** buat balik ke latar bawaan.
    - **Latar bawaan tanpa upload** — 8 palet gradasi (Pink Manis, Peach, Lavender, Mint, Biru Langit, Kuning Mentega, Krem Klasik, Malam Elegan) × 8 pola (polos, polkadot, garis miring, gingham, garis kotak, bintang, hati, confetti). Cocok kalau mau bikin frame simpel tanpa desain di Canva.
 2. Atur kotak fotonya — default-nya 8 kotak: `A1–A4` = kolom kiri untuk pembuat room, `B1–B4` = kolom kanan untuk pasangan.
+   - **Grid & bantuan sejajar** (toolbar di bawah kanvas): tombol **Grid: ON/OFF** (atau tekan `G`), ukuran grid 25/50/100 px, **Magnet** (snap), dan **Tengah** (garis tengah kanvas). Garis bantu tengah & grid digambar langsung di kanvas; saat kotak didekatkan ke tengah, garis grid, tepi/tengah kotak lain, atau kolom A/B, kotak otomatis "nempel" dan muncul garis panduan pink. Tahan **Alt** saat menggeser biar bebas tanpa magnet.
+   - **Resize**: tarik sudut kanan-bawah kotak terpilih. Tahan **Shift** = kunci rasio 3:4, tahan **Alt** = resize dari tengah.
+   - **🧹 Rapikan otomatis** — semua kotak dirapikan sekaligus: lebar & tinggi seragam, kolom A/B sejajar simetris kiri-kanan, jarak antar baris sama, dan duduk pas di tengah secara vertikal.
+   - **Posisi presisi (px 1080×2700)**: isi langsung angka **X, Y, Lebar, Tinggi** kotak terpilih; tombol **↔ Tengah kanan-kiri**, **↕ Tengah atas-bawah**, dan **⇄ Samakan pasangan (A↔B)** buat menyamakan ukuran & posisi vertikal dengan kotak pasangannya di sisi seberang. Nilai ikut ter-update live saat kotak digeser/di-resize.
    - **Layout cepat**: pilih 1–8 pose, kotak langsung ditata rapi (N baris × 2 kolom) dan tetap bisa digeser/diatur sesuka hati.
    - **Tarik kotaknya** buat mindahin posisi; **tarik sudut kanan-bawah kotak yang dipilih** buat resize.
    - **Klik kotak** buat memilih, lalu tekan **Delete/Backspace** di keyboard atau tombol **Hapus kotak terpilih** buat membuangnya. Jumlah pose ikut menyesuaikan: mis. buang `A3, A4, B3, B4` → frame jadi 4 kotak = **2 pose**, jadi sesi cuma motret 2 pose. Minimal harus tersisa 1 kotak.
    - **＋ Tambah kotak** buat nambah pose baru (otomatis ditaruh di sisi yang dipilih atau sisi yang kotaknya lebih sedikit), **⧉ Duplikat** buat menyalin kotak terpilih. Maksimal 8 pose per sisi (16 kotak). Nomor pose tiap sisi selalu dirapikan otomatis (`A1, A2, ...` / `B1, B2, ...`).
-   - **Gaya kotak terpilih**: bentuk (sudut membulat / kotak tegas / lingkaran-oval / hati), penyesuaian foto (cover / contain), filter foto, warna & tebal bingkai, bayangan, plus slider **sudut membulat** buat semua kotak.
-   - **Stempel tanggal**: atur font, ukuran, dan warna tanggal langsung dari editor (pratinjau ikut tampil di kanvas).
+   - **Gaya kotak terpilih**: bentuk (sudut membulat / kotak tegas / lingkaran-oval / hati), penyesuaian foto (cover / contain), **posisi crop** (atas / tengah / bawah), filter foto, warna & tebal bingkai, bayangan, plus slider **sudut membulat** buat semua kotak.
+   - **Stempel tanggal & caption**: atur font, ukuran, dan warna tanggal; isi **Caption di bawah strip** (opsional, mis. `Rani & Bima · 2 tahun 💕`) dengan font/warna/ukuran sendiri. Pratinjau caption + tanggal ikut tampil di kanvas.
    - Info di bawah kanvas nunjukin jumlah kotak, jumlah pose, jumlah hiasan, dan yang lagi dipilih (mis. `4 kotak foto · 2 pose (A: 2 · B: 2) · 2 hiasan · dipilih A2`).
-   - **Ctrl+Z / Ctrl+Shift+Z** (atau tombol **Undo / Redo**) buat batalin / ngulang perubahan. **Ctrl+D** duplikat, **panah keyboard** geser tipis (Shift = lebih jauh), **Esc** tutup editor.
+   - **Ctrl+Z / Ctrl+Shift+Z** (atau tombol **Undo / Redo**) buat batalin / ngulang perubahan. **Ctrl+D** duplikat, **panah keyboard** geser tipis (Shift = lebih jauh), **G** grid on/off, **Esc** tutup editor.
    - Tombol **Reset posisi slot** balik ke layout 8 kotak bawaan; **Frame baru** mulai kanvas kosong.
    - Bingung naruh kotak di mana? Klik **Unduh template PNG (1080×2700)** — gambar panduan yang ikut jumlah & posisi kotak yang lagi diedit; desain di Canva/Figma di atasnya, ekspor PNG, lalu upload lagi ke sini.
-3. **Stiker & teks** — klik emoji di palet stiker (❤️ 💕 ✨ 🌸 🍓 🎀 🧸 dll.) atau **＋ Tambah teks** buat nambah tulisan (mis. nama & tanggal anniversary). Klik stiker/teks di kanvas buat memilih, tarik buat mindahin, tarik **pegangan bundar di atasnya** buat memutar (tahan Shift = kelipatan 15°), atau atur ukuran/putar/warna/font dari panel. **Hapus hiasan** / **Delete** buat membuangnya.
-4. Isi **Nama frame** → **Simpan & Pakai**. Frame langsung aktif dan (kalau sedang di room online dan pasangan sudah masuk) otomatis dikirim ke pasangan sebagai badge *"dari pasangan"* — termasuk latar, bentuk kotak, stiker/teks, dan gaya tanggalnya.
+3. **Stiker & teks** — klik emoji di palet stiker (❤️ 💕 ✨ 🌸 🍓 🎀 🧸 dll.) atau **＋ Tambah teks** buat nambah tulisan (mis. nama & tanggal anniversary). Klik stiker/teks di kanvas buat memilih, tarik buat mindahin (ikut magnet ke tengah/grid), tarik **pegangan bundar di atasnya** buat memutar (tahan Shift = kelipatan 15°), atau atur ukuran/putar/warna/font dari panel. **Hapus hiasan** / **Delete** buat membuangnya.
+4. Isi **Nama frame** → **Simpan & Pakai**. Frame langsung aktif dan (kalau sedang di room online dan pasangan sudah masuk) otomatis dikirim ke pasangan sebagai badge *"dari pasangan"* — termasuk latar, bentuk kotak, stiker/teks, caption, dan gaya tanggalnya.
 5. Di daftar **Frame tersimpan**: **Edit** (atau klik nama frame) buat memuat ulang ke editor, **Duplikat** buat bikin salinan, **Ekspor** (`.pbframe`), **Hapus**. Kalau editor dibuka dari dalam room, ada juga tombol **Pakai** buat langsung memakainya (dan mengirimnya ke pasangan). Kalau dibuka dari lobby, frame yang baru disimpan otomatis jadi pilihan saat kamu masuk room.
 6. **Impor `.pbframe`** buat mindahin frame ke perangkat lain atau kiriman manual dari pasangan. Frame hasil impor otomatis tersimpan di browser kamu.
 
-Cara pengiriman ke pasangan: gambar dikirim lewat room dalam potongan kecil (chunk) yang dikonfirmasi satu per satu, jadi nggak nabrak batas ukuran pesan Supabase. Frame yang cuma pakai latar bawaan (tanpa gambar upload) tetap terkirim sebagai satu paket data kecil berisi kotak, palet/pola, stiker/teks, dan gaya tanggal. Kalau pengiriman gagal setelah 2 percobaan, muncul saran buat ekspor `.pbframe` dan kirim manual. Frame yang kamu terima saat sesi berjalan cuma ada di memori (hilang kalau halaman ditutup) — minta pasangan kirim `.pbframe`-nya atau pilih lagi frame-nya kalau mau disimpan permanen.
+Cara pengiriman ke pasangan: gambar dikirim lewat room dalam potongan kecil (chunk) yang dikonfirmasi satu per satu, jadi nggak nabrak batas ukuran pesan Supabase. Frame yang cuma pakai latar bawaan (tanpa gambar upload) tetap terkirim sebagai satu paket data kecil berisi kotak, palet/pola, stiker/teks, caption, dan gaya tanggal. Kalau pengiriman gagal setelah 2 percobaan, muncul saran buat ekspor `.pbframe` dan kirim manual. Frame yang kamu terima saat sesi berjalan cuma ada di memori (hilang kalau halaman ditutup) — minta pasangan kirim `.pbframe`-nya atau pilih lagi frame-nya kalau mau disimpan permanen.
 
 ---
 
@@ -274,19 +292,22 @@ Cara pengiriman ke pasangan: gambar dikirim lewat room dalam potongan kecil (chu
 ```
 photobooth/
 ├── index.html                  # semua tampilan: lobby, room, modal editor
+├── manifest.webmanifest        # manifest PWA (install ke home screen)
+├── sw.js                       # service worker: shell offline + network-first
 ├── favicon.svg
+├── icons/                      # ikon PWA 192 & 512 (any + maskable)
 ├── css/
 │   └── style.css               # tema, komponen, responsif, modal, animasi
 ├── js/
 │   ├── config.js               # ← isi SUPABASE_URL & SUPABASE_ANON_KEY di sini
 │   ├── util.js                 # helper: kode room, canvas, blob, toast, suara
-│   ├── frames.js               # 4 frame bawaan (digambar pakai Canvas) + layout slot
+│   ├── frames.js               # 4 frame bawaan, 8 template, 8 palet/8 pola, ide pose
 │   ├── frame-store.js          # simpan/muat frame custom di IndexedDB
-│   ├── strip.js                # penyusun strip 1080×2700 (frame + foto + tanggal)
+│   ├── strip.js                # penyusun strip 1080×2700 (frame + foto + caption + tanggal + overlay kamera)
 │   ├── camera.js               # akses kamera, mirror, kompresi JPEG
 │   ├── room.js                 # transport room: Supabase Realtime / BroadcastChannel
-│   ├── frame-editor.js         # editor frame custom (upload, drag, tambah/hapus kotak, template, impor/ekspor)
-│   └── main.js                 # alur utama: lobby → room → sesi pose (sesuai frame) → unduh
+│   ├── frame-editor.js         # editor frame custom (grid+magnet, template, kotak, hiasan, caption, ekspor/impor)
+│   └── main.js                 # alur utama: lobby → room → sesi pose (ide, burst, retake) → bagikan/unduh
 ├── vendor/
 │   └── supabase.js             # supabase-js (disimpan lokal biar nggak tergantung CDN)
 ├── .github/workflows/keepalive.yml  # ping Supabase tiap 3 hari (opsional)
@@ -303,7 +324,9 @@ Font diambil dari Google Fonts (`Bungee`, `Pacifico`, `Playfair Display`, `Quick
 - **Batas paket gratis Supabase:** payload broadcast maks **256 KB** per pesan, 100 pesan/detik, 200 koneksi bersamaan. Aplikasi ini menyesuaikan: tiap foto dikompres di bawah ±195.000 karakter (sekitar 146 KB), frame custom dikirim dalam potongan 120.000 karakter. Untuk pemakaian berdua, kuotanya sangat longgar.
 - **Proyek gratis Supabase di-pause setelah 7 hari tanpa aktivitas.** Pesan error di aplikasi sudah mengarahkan ke tombol *Resume project*.
 - **Kamera butuh HTTPS atau localhost.** Di browser dalam aplikasi (Instagram, TikTok, Line, dll.) kamera & unduhan sering diblokir; aplikasi mendeteksi ini dan menyarankan buka di Chrome/Safari.
-- **Unduhan di iPhone/iPad:** Safari iOS menyimpan file ke app **Files**; cek di sana kalau unduhan nggak langsung muncul di Galeri.
+- **Unduhan di iPhone/iPad:** Safari iOS menyimpan file ke app **Files**; cek di sana kalau unduhan nggak langsung muncul di Galeri. Tombol **📤 Bagikan / Simpan** pakai menu share bawaan HP (ada opsi *Save Image* / simpan ke Galeri di banyak perangkat).
+- **PWA/offline:** service worker cuma menyimpan shell aplikasi (HTML/CSS/JS/ikon/font) di perangkat kamu; foto & frame tetap nggak pernah di-upload ke server. Fitur online (room, sinkron pasangan, Supabase) tetap butuh internet.
+- **Batas foto burst:** mode 3 foto ngambil 3 jepretan berjarak ±0,4 detik lalu nunggu kamu milih (otomatis pilih foto terakhir setelah 12 detik kalau nggak milih).
 - **Mode lokal cuma untuk 2 tab di browser yang sama** — beda perangkat butuh Supabase.
 - **Nama panggilan & frame custom** disimpan di `localStorage`/`IndexedDB` perangkat kamu sendiri.
 - **Desain frame bawaan orisinal.** Jangan upload gambar milik orang lain/karakter berhak cipta ke frame custom kalau mau dibagikan publik.

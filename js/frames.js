@@ -36,6 +36,7 @@
   const MAX_DECOR = 40;
   const SLOT_SHAPES = ['round', 'rect', 'circle', 'heart'];
   const SLOT_FITS = ['cover', 'contain'];
+  const SLOT_CROPS = ['center', 'top', 'bottom'];
 
   // Latar bawaan (tanpa upload gambar): palet gradasi + pola.
   const BG_PALETTES = [
@@ -76,6 +77,142 @@
     { id: 'vintage', label: 'Vintage' },
     { id: 'fade', label: 'Faded' },
     { id: 'vivid', label: 'Vivid' }
+  ];
+
+  // Ide pose seru buat ditampilin di layar kamera waktu sesi.
+  const POSE_IDEAS = [
+    'Peace sign ✌️', 'Tunjuk langit ☝️', 'Love sign 🫰', 'Peluk bantal 🧸', 'Senyum paling manis 😊',
+    'Mata kedip 😉', 'Tangan di pipi 🥰', 'Bikin hati sama tangan 🫶', 'Cium udara 😘', 'Jari di dagu 🤔',
+    'Melambai ke kamera 👋', 'Pose pusing-pusing 🙃', 'Tunjuk pipi 👉', 'Tangan di kepala 🙆', 'Buka mulut kaget 😮',
+    'Nyanyi di kamera 🎤', 'Gaya idola ✨', 'Mata terpejam damai 😌', 'Tersipu malu 😳', 'Pose pahlawan 🦸',
+    'Gaya kucing 🐱', 'Gaya kelinci 🐰', 'Tangan membentuk bintang ⭐', 'Gaya rock 🤘', 'Angkat alis 🤨',
+    'Cemberut lucu 😠', 'Tertawa lepas 😂', 'Tangan di dada 🤗', 'Gaya mahal 🕶️', 'Pose terbang 🛫',
+    'Bikin love kecil 🫰', 'Gaya malu-malu 🙈', 'Tangan di hidung 👃', 'Pose keren 😎', 'Melirik manja 😏'
+  ];
+
+  // Caption custom di bawah strip (opsional): { text, font, size, color }.
+  function normalizeCaption(raw) {
+    const r = raw && typeof raw === 'object' ? raw : {};
+    const text = String(r.text == null ? '' : r.text).trim().slice(0, 60);
+    const font = DECOR_FONTS.some((f) => f.id === r.font) ? r.font : 'quicksand';
+    const size = Number(r.size);
+    const color = /^#[0-9a-fA-F]{6}$/.test(String(r.color || '')) ? String(r.color).toLowerCase() : '#8a5a6e';
+    return { text, font, size: Number.isFinite(size) ? U.clamp(size, 14, 70) : 30, color };
+  }
+
+  // Pilih ide pose yang sama buat host & tamu (deterministik dari sessionId + pose).
+  function poseIdea(sessionId, pose, ideasOn = true) {
+    if (!ideasOn) return '';
+    let h = 2166136261;
+    const s = String(sessionId || '') + ':' + String(pose || 0);
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return POSE_IDEAS[(h >>> 0) % POSE_IDEAS.length];
+  }
+
+  // Template frame siap pakai (sekali klik langsung jadi frame utuh, tinggal diedit).
+  const TEMPLATES = [
+    {
+      id: 'love-letter', name: 'Love Letter', poses: 4,
+      bgStyle: { palette: 'blush', pattern: 'hearts' }, radius: 30,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'warm' },
+      date: { font: 'pacifico', size: 34, color: '#d9577d' },
+      caption: { text: 'with love 💌', font: 'pacifico', size: 30, color: '#d9577d' },
+      decor: [
+        { type: 'sticker', text: '💌', x: 0.5, y: 0.03, size: 64, rot: 0 },
+        { type: 'sticker', text: '💕', x: 0.1, y: 0.05, size: 44, rot: -12 },
+        { type: 'sticker', text: '💕', x: 0.9, y: 0.05, size: 44, rot: 12 },
+        { type: 'sticker', text: '✨', x: 0.5, y: 0.972, size: 40, rot: 0 }
+      ]
+    },
+    {
+      id: 'coquette', name: 'Coquette Bow', poses: 4,
+      bgStyle: { palette: 'peach', pattern: 'gingham' }, radius: 26,
+      slot: { shape: 'round', borderWidth: 8, borderColor: '#ffe1e7', shadow: true, filter: 'pink' },
+      date: { font: 'playfair', size: 34, color: '#8f4d58' },
+      caption: { text: 'toi & moi', font: 'playfair', size: 32, color: '#8f4d58' },
+      decor: [
+        { type: 'sticker', text: '🎀', x: 0.5, y: 0.03, size: 62, rot: 0 },
+        { type: 'sticker', text: '🎀', x: 0.1, y: 0.04, size: 40, rot: -18 },
+        { type: 'sticker', text: '🎀', x: 0.9, y: 0.04, size: 40, rot: 18 }
+      ]
+    },
+    {
+      id: 'y2k', name: 'Y2K Glow', poses: 4,
+      bgStyle: { palette: 'lavender', pattern: 'stars' }, radius: 20,
+      slot: { shape: 'round', borderWidth: 6, borderColor: '#34386e', shadow: true, filter: 'cool' },
+      date: { font: 'bungee', size: 28, color: '#34386e' },
+      caption: { text: 'Y2K BABY', font: 'bungee', size: 30, color: '#34386e' },
+      decor: [
+        { type: 'sticker', text: '⭐', x: 0.5, y: 0.028, size: 52, rot: 0 },
+        { type: 'sticker', text: '✨', x: 0.12, y: 0.05, size: 46, rot: 0 },
+        { type: 'sticker', text: '✨', x: 0.88, y: 0.05, size: 46, rot: 0 },
+        { type: 'sticker', text: '🦋', x: 0.9, y: 0.965, size: 46, rot: 12 }
+      ]
+    },
+    {
+      id: 'korean', name: 'Korean Minimal', poses: 4,
+      bgStyle: { palette: 'cream', pattern: 'none' }, radius: 22,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'fade' },
+      date: { font: 'mono', size: 28, color: '#ff8552' },
+      caption: { text: 'our four cuts', font: 'quicksand', size: 30, color: '#5a4a3d' },
+      decor: [
+        { type: 'sticker', text: '🤍', x: 0.5, y: 0.028, size: 44, rot: 0 },
+        { type: 'sticker', text: '🫧', x: 0.09, y: 0.05, size: 42, rot: 0 },
+        { type: 'sticker', text: '🫧', x: 0.91, y: 0.05, size: 42, rot: 0 }
+      ]
+    },
+    {
+      id: 'midnight', name: 'Midnight Elegant', poses: 3,
+      bgStyle: { palette: 'mono', pattern: 'stars' }, radius: 16,
+      slot: { shape: 'rect', borderWidth: 8, borderColor: '#f5e6c8', shadow: true, filter: 'vintage' },
+      date: { font: 'playfair-bold', size: 32, color: '#ffe9b0' },
+      caption: { text: 'forever & always', font: 'playfair', size: 32, color: '#ffe9b0' },
+      decor: [
+        { type: 'sticker', text: '🌙', x: 0.5, y: 0.03, size: 58, rot: 0 },
+        { type: 'sticker', text: '✨', x: 0.1, y: 0.045, size: 42, rot: 0 },
+        { type: 'sticker', text: '✨', x: 0.9, y: 0.045, size: 42, rot: 0 }
+      ]
+    },
+    {
+      id: 'mint', name: 'Mint Fresh', poses: 2,
+      bgStyle: { palette: 'mint', pattern: 'dots' }, radius: 34,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'vivid' },
+      date: { font: 'quicksand', size: 30, color: '#237a5e' },
+      caption: { text: 'fresh & happy 🌿', font: 'quicksand', size: 30, color: '#237a5e' },
+      decor: [
+        { type: 'sticker', text: '🍀', x: 0.5, y: 0.032, size: 58, rot: 0 },
+        { type: 'sticker', text: '🌿', x: 0.1, y: 0.05, size: 46, rot: -10 },
+        { type: 'sticker', text: '🌿', x: 0.9, y: 0.05, size: 46, rot: 10 }
+      ]
+    },
+    {
+      id: 'sunset', name: 'Sunset Peach', poses: 6,
+      bgStyle: { palette: 'butter', pattern: 'stripes' }, radius: 24,
+      slot: { shape: 'round', borderWidth: 8, borderColor: '#ffffff', shadow: true, filter: 'warm' },
+      date: { font: 'pacifico', size: 30, color: '#c2542f' },
+      caption: { text: 'sunset with you 🌅', font: 'pacifico', size: 28, color: '#c2542f' },
+      decor: [
+        { type: 'sticker', text: '🌅', x: 0.5, y: 0.028, size: 54, rot: 0 },
+        { type: 'sticker', text: '☁️', x: 0.12, y: 0.05, size: 46, rot: 0 },
+        { type: 'sticker', text: '☁️', x: 0.88, y: 0.05, size: 46, rot: 0 }
+      ]
+    },
+    {
+      id: 'cute-bear', name: 'Cute Bear', poses: 4,
+      bgStyle: { palette: 'sky', pattern: 'confetti' }, radius: 36,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#fff3d6', shadow: true, filter: 'none' },
+      date: { font: 'quicksand', size: 30, color: '#4a6fa5' },
+      caption: { text: 'beary cute 🧸', font: 'quicksand', size: 30, color: '#4a6fa5' },
+      decor: [
+        { type: 'sticker', text: '🧸', x: 0.5, y: 0.032, size: 64, rot: 0 },
+        { type: 'sticker', text: '🎈', x: 0.1, y: 0.05, size: 46, rot: -8 },
+        { type: 'sticker', text: '🎈', x: 0.9, y: 0.05, size: 46, rot: 8 },
+        { type: 'sticker', text: '⭐', x: 0.5, y: 0.97, size: 38, rot: 0 }
+      ]
+    }
   ];
 
   function normalizeBgStyle(raw) {
@@ -211,9 +348,9 @@
   }
 
   // Layout cepat N pose (N baris x 2 kolom, A kiri / B kanan), rapi di tengah strip.
-  function layoutPreset(n) {
+  function layoutPreset(n, opts = {}) {
     n = Math.max(1, Math.min(MAX_POSES, parseInt(n, 10) || 4));
-    const top = 96, bottom = 2608, gap = 20, maxW = 462, maxH = 616;
+    const top = opts.top ?? 96, bottom = opts.bottom ?? 2608, gap = opts.gap ?? 20, maxW = 462, maxH = 616;
     const regionH = bottom - top;
     let h = Math.min(maxH, (regionH - (n - 1) * gap) / n);
     let w = Math.min(maxW, h * 0.75);
@@ -255,10 +392,11 @@
       const filter = PHOTO_FILTERS.some((f) => f.id === s.filter) ? s.filter : 'none';
       const borderWidth = Number(s.borderWidth);
       const borderColor = /^#[0-9a-fA-F]{6}$/.test(String(s.borderColor || '')) ? String(s.borderColor).toLowerCase() : '#ffffff';
+      const crop = SLOT_CROPS.includes(s.crop) ? s.crop : 'center';
       return {
         who, pose,
         x: U.clamp(x, 0, 1 - ww), y: U.clamp(y, 0, 1 - hh), w: ww, h: hh,
-        shape, fit, filter,
+        shape, fit, filter, crop,
         borderWidth: Number.isFinite(borderWidth) ? U.clamp(borderWidth, 0, 40) : 0,
         borderColor,
         shadow: !!s.shadow
@@ -838,7 +976,31 @@
       bgStyle: normalizeBgStyle(raw.bgStyle),
       decor: normalizeDecor(raw.decor),
       date: normalizeDate(raw.date),
-      dateStyle: dateStyleFrom(raw.date)
+      dateStyle: dateStyleFrom(raw.date),
+      caption: normalizeCaption(raw.caption)
+    });
+  }
+
+  // Susun data template jadi frame custom (latar bawaan + kotak bergaya + hiasan + caption).
+  function buildTemplateFrame(tpl) {
+    const n = Math.max(1, Math.min(MAX_POSES, parseInt(tpl.poses, 10) || 4));
+    const base = tpl.slot || {};
+    const slots = layoutPreset(n, tpl.layoutOpts || {}).map((s) => Object.assign({
+      shape: 'round', fit: 'cover', filter: 'none', crop: 'center', borderWidth: 0, borderColor: '#ffffff', shadow: false
+    }, base, s));
+    const decor = (tpl.decor || []).map((d) => Object.assign({
+      type: 'sticker', rot: 0, color: '#ff4f86', font: 'pacifico'
+    }, d));
+    return normalizeCustomFrame({
+      id: 'tpl-' + tpl.id,
+      name: tpl.name,
+      width: STRIP_W, height: STRIP_H,
+      radius: tpl.radius ?? 22,
+      slots,
+      bgStyle: tpl.bgStyle,
+      decor,
+      date: tpl.date,
+      caption: tpl.caption || null
     });
   }
 
@@ -856,18 +1018,24 @@
     normalizePhotoStyle,
     normalizeDecor,
     normalizeDate,
+    normalizeCaption,
     dateStyleFrom,
+    poseIdea,
+    buildTemplateFrame,
     fontCss,
     MAX_POSES,
     MAX_SLOTS,
     MAX_DECOR,
     SLOT_SHAPES,
     SLOT_FITS,
+    SLOT_CROPS,
     BG_PALETTES,
     BG_PATTERNS,
     DECOR_FONTS,
     DECOR_STICKERS,
     PHOTO_FILTERS,
+    POSE_IDEAS,
+    TEMPLATES,
     STRIP_W,
     STRIP_H,
     COL_X,
