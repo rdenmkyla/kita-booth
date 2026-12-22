@@ -45,7 +45,7 @@
           <button id="btn-solo" class="btn ghost full" type="button">Langsung Mode Solo →</button>
 
           <div class="lobby-links">
-            <button id="btn-lobby-editor" class="link-btn" type="button">🎨 Bikin / kelola frame custom</button>
+            <button id="btn-lobby-editor" class="link-btn" type="button">🎨 Bikin frame custom / pakai template</button>
           </div>
 
           <p id="config-note" class="hint"></p>
@@ -55,7 +55,7 @@
           <span class="preview-tape tape-a"></span>
           <span class="preview-tape tape-b"></span>
           <canvas id="lobby-preview-canvas" width="324" height="810"></canvas>
-          <p class="preview-caption">4 frame bawaan · 8 template custom · frame sesukamu</p>
+          <p class="preview-caption">4 frame bawaan · 50+ template custom · frame sesukamu</p>
         </div>
       </div>
 
@@ -182,7 +182,7 @@
       <header class="modal-head">
         <div>
           <h2 id="editor-title">Frame Custom</h2>
-          <p class="hint">Bikin frame sesuka hati: upload gambar atau pakai latar bawaan, atur kotak foto (tambah/hapus/bentuk/bingkai/filter), tambah stiker &amp; teks. Bisa langsung dikirim ke pasangan.</p>
+          <p class="hint">Bikin frame sesuka hati: pilih dari <strong>54 template siap pakai</strong> (tinggal pakai!), atau upload gambar sendiri, atur kotak foto (tambah/hapus/bentuk/bingkai/filter), tambah stiker &amp; teks, caption, tanggal. Bisa langsung dikirim ke pasangan.</p>
         </div>
         <button id="btn-close-editor" class="icon-btn" type="button" aria-label="Tutup editor">×</button>
       </header>
@@ -207,9 +207,15 @@
         <div class="editor-side">
           <div class="editor-block">
             <div class="section-head">
-              <h3>✨ Template siap pakai</h3>
+              <h3>✨ Template siap pakai <span id="template-count" class="tpl-count"></span></h3>
+              <button id="btn-template-random" class="btn tiny secondary" type="button" title="Pilih template acak">🎲 Acak</button>
             </div>
-            <div id="editor-templates" class="template-row" role="group" aria-label="Template frame"></div>
+            <div class="tpl-toolbar">
+              <input id="template-search" class="input input-sm tpl-search" type="search" placeholder="Cari template… (mis. bear, y2k, pink, 2 pose)" autocomplete="off" aria-label="Cari template">
+            </div>
+            <div id="template-cats" class="tpl-cats" role="tablist" aria-label="Kategori template"></div>
+            <div id="editor-templates" class="template-grid" role="group" aria-label="Template frame"></div>
+            <p id="template-empty" class="hint hidden">Nggak ada template yang cocok — coba kata kunci lain atau kategori lain ya.</p>
             <p class="hint">Klik template buat langsung dipasang (latar, kotak, hiasan, caption, tanggal) — masih bisa diedit &amp; diganti gambar upload.</p>
           </div>
 

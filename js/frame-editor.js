@@ -360,11 +360,52 @@
 
   /* ---------- template siap pakai ---------- */
 
+  const tplState = { cat: 'all', q: '' };
+  const tplThumbCache = new Map(); // id -> dataURL thumbnail (biar buka-tutup editor cepat)
+
+  function tplMatches(tpl) {
+    if (tplState.cat !== 'all' && tpl.cat !== tplState.cat) return false;
+    let q = tplState.q.trim().toLowerCase();
+    if (!q) return true;
+    // "2 pose" / "3 pose" -> filter jumlah pose persis
+    const pm = /\b([1-8])\s*pose\b/.exec(q);
+    if (pm) {
+      if (tpl.poses !== parseInt(pm[1], 10)) return false;
+      q = q.replace(pm[0], ' ').trim();
+    }
+    if (!q) return true;
+    const hay = [tpl.name, tpl.cat, (tpl.caption && tpl.caption.text) || '', (tpl.decor || []).map((d) => d.text).join(' ')].join(' ').toLowerCase();
+    return q.split(/\s+/).every((w) => hay.includes(w));
+  }
+
+  function renderTemplateCats() {
+    const wrap = $id('template-cats');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    for (const c of F.TEMPLATE_CATS) {
+      const count = c.id === 'all' ? F.TEMPLATES.length : F.TEMPLATES.filter((t) => t.cat === c.id).length;
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'tpl-cat' + (tplState.cat === c.id ? ' selected' : '');
+      b.dataset.cat = c.id;
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', tplState.cat === c.id ? 'true' : 'false');
+      b.textContent = `${c.label} (${count})`;
+      wrap.appendChild(b);
+    }
+    const cnt = $id('template-count');
+    if (cnt) cnt.textContent = `${F.TEMPLATES.length} template`;
+  }
+
   function renderTemplates() {
     const wrap = $id('editor-templates');
     if (!wrap) return;
+    renderTemplateCats();
     wrap.innerHTML = '';
-    for (const tpl of F.TEMPLATES) {
+    const list = F.TEMPLATES.filter(tplMatches);
+    const empty = $id('template-empty');
+    if (empty) empty.classList.toggle('hidden', list.length > 0);
+    for (const tpl of list) {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'tpl-card';
@@ -381,10 +422,22 @@
       poseEl.textContent = `${tpl.poses} pose`;
       btn.append(c, nm, poseEl);
       wrap.appendChild(btn);
-      try {
-        const frame = F.buildTemplateFrame(tpl);
-        PB.Strip.render(c, frame, { a: [], b: [] }, { dateOn: false }).catch(() => {});
-      } catch (e) { /* diam */ }
+
+      const cached = tplThumbCache.get(tpl.id);
+      if (cached) {
+        const img = new Image();
+        img.src = cached;
+        img.alt = tpl.name;
+        img.className = 'tpl-thumb';
+        btn.replaceChild(img, c);
+      } else {
+        try {
+          const frame = F.buildTemplateFrame(tpl);
+          PB.Strip.render(c, frame, { a: [], b: [] }, { dateOn: false }).then(() => {
+            try { tplThumbCache.set(tpl.id, c.toDataURL('image/png')); } catch (e) { /* diam */ }
+          }).catch(() => {});
+        } catch (e) { /* diam */ }
+      }
     }
   }
 
@@ -409,7 +462,21 @@
     setFileInfo('Template dipakai — belum ada gambar upload (pakai latar bawaan). Bisa diedit sesuka hati.');
     syncSideControls();
     drawEditor();
-    U.toast(`Template "${tpl.name}" dipasang (${tpl.poses} pose) — tinggal edit & simpan ✨`, 'success', 2800);
+    const cv = el().canvas;
+    if (cv) {
+      cv.classList.remove('pop');
+      void cv.offsetWidth;
+      cv.classList.add('pop');
+    }
+    U.toast(`Template "${tpl.name}" dipasang (${tpl.poses} pose) — tinggal edit & simpan ✨`, 'success', 2600);
+  }
+
+  function randomTemplate() {
+    const pool = F.TEMPLATES.filter(tplMatches);
+    const list = pool.length ? pool : F.TEMPLATES;
+    const pick = list[Math.floor(Math.random() * list.length)];
+    if (!pick) return;
+    applyTemplate(pick.id);
   }
 
   /* ---------- gambar editor ---------- */
@@ -1836,12 +1903,26 @@
     const centerChk = $id('editor-center');
     if (centerChk) centerChk.addEventListener('change', () => { st.grid.center = !!centerChk.checked; drawEditor(); });
 
-    // template siap pakai
+    // template siap pakai: kategori, pencarian, acak, klik kartu
     const tplWrap = $id('editor-templates');
     if (tplWrap) tplWrap.addEventListener('click', (ev) => {
       const b = ev.target.closest('[data-template]');
       if (b) applyTemplate(b.dataset.template);
     });
+    const tplCats = $id('template-cats');
+    if (tplCats) tplCats.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-cat]');
+      if (!b) return;
+      tplState.cat = b.dataset.cat;
+      renderTemplates();
+    });
+    const tplSearch = $id('template-search');
+    if (tplSearch) tplSearch.addEventListener('input', () => {
+      tplState.q = tplSearch.value || '';
+      renderTemplates();
+    });
+    const tplRandom = $id('btn-template-random');
+    if (tplRandom) tplRandom.addEventListener('click', randomTemplate);
     $id('btn-editor-undo').addEventListener('click', undo);
     $id('btn-editor-redo').addEventListener('click', redo);
     $id('btn-editor-reset').addEventListener('click', () => {

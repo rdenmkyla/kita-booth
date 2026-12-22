@@ -284,6 +284,14 @@
     if (lobby) lobby.classList.toggle('hidden', name !== 'lobby');
     if (room) room.classList.toggle('hidden', name !== 'room');
     document.body.dataset.view = name;
+    // animasi masuk halus buat tampilan yang baru dibuka
+    const active = name === 'lobby' ? lobby : room;
+    if (active) {
+      active.classList.remove('enter');
+      void active.offsetWidth;
+      active.classList.add('enter');
+    }
+    if (name === 'room') window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   async function createRoom() {
@@ -761,7 +769,8 @@
       const wr = wrap.getBoundingClientRect();
       const sr = selBtn.getBoundingClientRect();
       if (wr.width > 0) {
-        wrap.scrollLeft = Math.max(0, wrap.scrollLeft + (sr.left - wr.left) - (wr.width - sr.width) / 2);
+        const targetLeft = Math.max(0, wrap.scrollLeft + (sr.left - wr.left) - (wr.width - sr.width) / 2);
+        try { wrap.scrollTo({ left: targetLeft, behavior: 'smooth' }); } catch (e) { wrap.scrollLeft = targetLeft; }
       }
     }
   }
@@ -792,6 +801,10 @@
     const ctx = target.getContext('2d');
     ctx.clearRect(0, 0, target.width, target.height);
     ctx.drawImage(tmp, 0, 0);
+    // denyut halus tiap preview di-render ulang (foto baru / pilih retake)
+    target.classList.remove('updated');
+    void target.offsetWidth;
+    target.classList.add('updated');
   }
 
   function applyRemoteFrame(frame) {

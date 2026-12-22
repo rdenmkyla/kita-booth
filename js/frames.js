@@ -47,7 +47,15 @@
     { id: 'sky', label: 'Biru Langit', from: '#d8ebff', to: '#f1e4ff', accent: '#7fb2ff' },
     { id: 'butter', label: 'Kuning Mentega', from: '#fff0c2', to: '#ffe3e6', accent: '#f5b942' },
     { id: 'cream', label: 'Krem Klasik', from: '#fffaf0', to: '#f6e8d8', accent: '#d9b38c' },
-    { id: 'mono', label: 'Malam Elegan', from: '#2e2833', to: '#5b4756', accent: '#ffd7e3' }
+    { id: 'mono', label: 'Malam Elegan', from: '#2e2833', to: '#5b4756', accent: '#ffd7e3' },
+    { id: 'sakura', label: 'Sakura', from: '#fff0f5', to: '#ffe0ec', accent: '#ff9ec4' },
+    { id: 'rose', label: 'Mawar', from: '#ffd9e4', to: '#ffc2d4', accent: '#e8557f' },
+    { id: 'candy', label: 'Permen', from: '#ffe3f1', to: '#dff3ff', accent: '#ff86c8' },
+    { id: 'cocoa', label: 'Cokelat', from: '#f3e6da', to: '#e6d0bf', accent: '#a67c5b' },
+    { id: 'ocean', label: 'Laut', from: '#d6f0ff', to: '#e2e4ff', accent: '#4aa8e0' },
+    { id: 'forest', label: 'Hutan', from: '#dcefdc', to: '#f2f7e2', accent: '#4f9a6a' },
+    { id: 'grape', label: 'Anggur', from: '#e8dcff', to: '#d2c2ff', accent: '#7c5ce0' },
+    { id: 'neon', label: 'Neon Malam', from: '#1b1440', to: '#3a1d6e', accent: '#66f2ff' }
   ];
   const BG_PATTERNS = [
     { id: 'none', label: 'Polos' },
@@ -57,7 +65,21 @@
     { id: 'grid', label: 'Garis Kotak' },
     { id: 'stars', label: 'Bintang' },
     { id: 'hearts', label: 'Hati' },
-    { id: 'confetti', label: 'Confetti' }
+    { id: 'confetti', label: 'Confetti' },
+    { id: 'checker', label: 'Papan Catur' },
+    { id: 'bubbles', label: 'Gelembung' },
+    { id: 'waves', label: 'Ombak' }
+  ];
+
+  // Kategori template siap pakai (buat filter di editor).
+  const TEMPLATE_CATS = [
+    { id: 'all', label: 'Semua' },
+    { id: 'pink', label: '💗 Manis Pink' },
+    { id: 'cute', label: '🧸 Cute & Lucu' },
+    { id: 'y2k', label: '💿 Y2K & Retro' },
+    { id: 'nature', label: '🌿 Alam & Segar' },
+    { id: 'dark', label: '🌙 Elegan Gelap' },
+    { id: 'minimal', label: '🤍 Minimal & Polos' }
   ];
   const DECOR_FONTS = [
     { id: 'pacifico', label: 'Pacifico (script)', css: '400 {size}px Pacifico, cursive' },
@@ -112,10 +134,33 @@
     return POSE_IDEAS[(h >>> 0) % POSE_IDEAS.length];
   }
 
+  // Bikin 3 hiasan standar: satu stiker tengah di atas + sepasang stiker di kiri-kanan.
+  function trio(center, side, o = {}) {
+    const cs = o.cs ?? 58, ss = o.ss ?? 42;
+    const y = o.y ?? 0.032, sy = o.sy ?? 0.052, sx = o.sx ?? 0.1, rot = o.rot ?? 12;
+    const list = [{ type: 'sticker', text: center, x: 0.5, y, size: cs, rot: 0 }];
+    if (side) {
+      list.push({ type: 'sticker', text: side, x: sx, y: sy, size: ss, rot: -rot });
+      list.push({ type: 'sticker', text: side, x: 1 - sx, y: sy, size: ss, rot });
+    }
+    return list;
+  }
+
+  function tpl(id, name, cat, poses, o) {
+    return Object.assign({
+      id, name, cat, poses,
+      bgStyle: { palette: 'blush', pattern: 'dots' }, radius: 26,
+      slot: { shape: 'round', borderWidth: 8, borderColor: '#ffffff', shadow: true, filter: 'none' },
+      date: { font: 'quicksand', size: 30, color: '#8a5a6e' },
+      caption: null, decor: []
+    }, o);
+  }
+
   // Template frame siap pakai (sekali klik langsung jadi frame utuh, tinggal diedit).
+  // Kategori: pink | cute | y2k | nature | dark | minimal
   const TEMPLATES = [
-    {
-      id: 'love-letter', name: 'Love Letter', poses: 4,
+    /* ---------- 💗 Manis Pink ---------- */
+    tpl('love-letter', 'Love Letter', 'pink', 4, {
       bgStyle: { palette: 'blush', pattern: 'hearts' }, radius: 30,
       slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'warm' },
       date: { font: 'pacifico', size: 34, color: '#d9577d' },
@@ -126,82 +171,77 @@
         { type: 'sticker', text: '💕', x: 0.9, y: 0.05, size: 44, rot: 12 },
         { type: 'sticker', text: '✨', x: 0.5, y: 0.972, size: 40, rot: 0 }
       ]
-    },
-    {
-      id: 'coquette', name: 'Coquette Bow', poses: 4,
+    }),
+    tpl('coquette', 'Coquette Bow', 'pink', 4, {
       bgStyle: { palette: 'peach', pattern: 'gingham' }, radius: 26,
       slot: { shape: 'round', borderWidth: 8, borderColor: '#ffe1e7', shadow: true, filter: 'pink' },
       date: { font: 'playfair', size: 34, color: '#8f4d58' },
       caption: { text: 'toi & moi', font: 'playfair', size: 32, color: '#8f4d58' },
+      decor: trio('🎀', '🎀', { cs: 62, ss: 40, rot: 18 })
+    }),
+    tpl('strawberry-milk', 'Strawberry Milk', 'pink', 4, {
+      bgStyle: { palette: 'blush', pattern: 'dots' }, radius: 34,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffd9e6', shadow: true, filter: 'pink' },
+      date: { font: 'pacifico', size: 32, color: '#e0597f' },
+      caption: { text: 'strawberry milk 🍓', font: 'pacifico', size: 30, color: '#e0597f' },
+      decor: trio('🍓', '🍓', { cs: 64, ss: 42, rot: 16 })
+    }),
+    tpl('cherry-love', 'Cherry Love', 'pink', 4, {
+      bgStyle: { palette: 'rose', pattern: 'gingham' }, radius: 24,
+      slot: { shape: 'round', borderWidth: 8, borderColor: '#fff0f4', shadow: true, filter: 'vivid' },
+      date: { font: 'playfair-bold', size: 30, color: '#b3244c' },
+      caption: { text: 'cherry on top 🍒', font: 'playfair', size: 30, color: '#b3244c' },
+      decor: trio('🍒', '💗', { cs: 60, ss: 42, rot: 14 })
+    }),
+    tpl('sweet-peach', 'Sweet Peach', 'pink', 4, {
+      bgStyle: { palette: 'peach', pattern: 'dots' }, radius: 36,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#fffaf5', shadow: true, filter: 'warm' },
+      date: { font: 'quicksand', size: 30, color: '#c25a3a' },
+      caption: { text: 'peachy sweet 🍑', font: 'quicksand', size: 30, color: '#c25a3a' },
+      decor: trio('🍑', '🌸', { cs: 62, ss: 42, rot: 12 })
+    }),
+    tpl('pink-diary', 'Pink Diary', 'pink', 4, {
+      bgStyle: { palette: 'sakura', pattern: 'grid' }, radius: 20,
+      slot: { shape: 'round', borderWidth: 6, borderColor: '#ff8fb3', shadow: false, filter: 'fade' },
+      date: { font: 'mono', size: 28, color: '#d94f7a' },
+      caption: { text: 'dear diary 📔', font: 'pacifico', size: 30, color: '#d94f7a' },
       decor: [
-        { type: 'sticker', text: '🎀', x: 0.5, y: 0.03, size: 62, rot: 0 },
-        { type: 'sticker', text: '🎀', x: 0.1, y: 0.04, size: 40, rot: -18 },
-        { type: 'sticker', text: '🎀', x: 0.9, y: 0.04, size: 40, rot: 18 }
+        { type: 'sticker', text: '📔', x: 0.5, y: 0.03, size: 58, rot: 0 },
+        { type: 'sticker', text: '💗', x: 0.11, y: 0.05, size: 40, rot: -14 },
+        { type: 'sticker', text: '💗', x: 0.89, y: 0.05, size: 40, rot: 14 }
       ]
-    },
-    {
-      id: 'y2k', name: 'Y2K Glow', poses: 4,
-      bgStyle: { palette: 'lavender', pattern: 'stars' }, radius: 20,
-      slot: { shape: 'round', borderWidth: 6, borderColor: '#34386e', shadow: true, filter: 'cool' },
-      date: { font: 'bungee', size: 28, color: '#34386e' },
-      caption: { text: 'Y2K BABY', font: 'bungee', size: 30, color: '#34386e' },
-      decor: [
-        { type: 'sticker', text: '⭐', x: 0.5, y: 0.028, size: 52, rot: 0 },
-        { type: 'sticker', text: '✨', x: 0.12, y: 0.05, size: 46, rot: 0 },
-        { type: 'sticker', text: '✨', x: 0.88, y: 0.05, size: 46, rot: 0 },
-        { type: 'sticker', text: '🦋', x: 0.9, y: 0.965, size: 46, rot: 12 }
-      ]
-    },
-    {
-      id: 'korean', name: 'Korean Minimal', poses: 4,
-      bgStyle: { palette: 'cream', pattern: 'none' }, radius: 22,
-      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'fade' },
-      date: { font: 'mono', size: 28, color: '#ff8552' },
-      caption: { text: 'our four cuts', font: 'quicksand', size: 30, color: '#5a4a3d' },
-      decor: [
-        { type: 'sticker', text: '🤍', x: 0.5, y: 0.028, size: 44, rot: 0 },
-        { type: 'sticker', text: '🫧', x: 0.09, y: 0.05, size: 42, rot: 0 },
-        { type: 'sticker', text: '🫧', x: 0.91, y: 0.05, size: 42, rot: 0 }
-      ]
-    },
-    {
-      id: 'midnight', name: 'Midnight Elegant', poses: 3,
-      bgStyle: { palette: 'mono', pattern: 'stars' }, radius: 16,
-      slot: { shape: 'rect', borderWidth: 8, borderColor: '#f5e6c8', shadow: true, filter: 'vintage' },
-      date: { font: 'playfair-bold', size: 32, color: '#ffe9b0' },
-      caption: { text: 'forever & always', font: 'playfair', size: 32, color: '#ffe9b0' },
-      decor: [
-        { type: 'sticker', text: '🌙', x: 0.5, y: 0.03, size: 58, rot: 0 },
-        { type: 'sticker', text: '✨', x: 0.1, y: 0.045, size: 42, rot: 0 },
-        { type: 'sticker', text: '✨', x: 0.9, y: 0.045, size: 42, rot: 0 }
-      ]
-    },
-    {
-      id: 'mint', name: 'Mint Fresh', poses: 2,
-      bgStyle: { palette: 'mint', pattern: 'dots' }, radius: 34,
-      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'vivid' },
-      date: { font: 'quicksand', size: 30, color: '#237a5e' },
-      caption: { text: 'fresh & happy 🌿', font: 'quicksand', size: 30, color: '#237a5e' },
-      decor: [
-        { type: 'sticker', text: '🍀', x: 0.5, y: 0.032, size: 58, rot: 0 },
-        { type: 'sticker', text: '🌿', x: 0.1, y: 0.05, size: 46, rot: -10 },
-        { type: 'sticker', text: '🌿', x: 0.9, y: 0.05, size: 46, rot: 10 }
-      ]
-    },
-    {
-      id: 'sunset', name: 'Sunset Peach', poses: 6,
-      bgStyle: { palette: 'butter', pattern: 'stripes' }, radius: 24,
-      slot: { shape: 'round', borderWidth: 8, borderColor: '#ffffff', shadow: true, filter: 'warm' },
-      date: { font: 'pacifico', size: 30, color: '#c2542f' },
-      caption: { text: 'sunset with you 🌅', font: 'pacifico', size: 28, color: '#c2542f' },
-      decor: [
-        { type: 'sticker', text: '🌅', x: 0.5, y: 0.028, size: 54, rot: 0 },
-        { type: 'sticker', text: '☁️', x: 0.12, y: 0.05, size: 46, rot: 0 },
-        { type: 'sticker', text: '☁️', x: 0.88, y: 0.05, size: 46, rot: 0 }
-      ]
-    },
-    {
-      id: 'cute-bear', name: 'Cute Bear', poses: 4,
+    }),
+    tpl('cupid-mail', 'Cupid Mail', 'pink', 4, {
+      bgStyle: { palette: 'candy', pattern: 'hearts' }, radius: 30,
+      slot: { shape: 'heart', borderWidth: 8, borderColor: '#ffffff', shadow: true, filter: 'pink' },
+      date: { font: 'pacifico', size: 32, color: '#d63a76' },
+      caption: { text: 'be mine 💘', font: 'pacifico', size: 32, color: '#d63a76' },
+      decor: trio('🏹', '💘', { cs: 60, ss: 42, rot: 14 })
+    }),
+    tpl('rose-garden', 'Rose Garden', 'pink', 4, {
+      bgStyle: { palette: 'rose', pattern: 'none' }, radius: 18,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'vintage' },
+      date: { font: 'playfair', size: 34, color: '#8f2f48' },
+      caption: { text: 'roses are red 🌹', font: 'playfair', size: 32, color: '#8f2f48' },
+      decor: trio('🌹', '🌹', { cs: 64, ss: 42, rot: 20 })
+    }),
+    tpl('pink-cloud', 'Pink Cloud', 'pink', 2, {
+      bgStyle: { palette: 'sakura', pattern: 'bubbles' }, radius: 40,
+      slot: { shape: 'circle', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'fade' },
+      date: { font: 'quicksand', size: 32, color: '#d9577d' },
+      caption: { text: 'on cloud nine ☁️', font: 'quicksand', size: 30, color: '#d9577d' },
+      decor: trio('☁️', '💗', { cs: 64, ss: 42, rot: 10 })
+    }),
+    tpl('bubblegum', 'Bubblegum', 'pink', 6, {
+      bgStyle: { palette: 'candy', pattern: 'bubbles' }, radius: 30,
+      slot: { shape: 'round', borderWidth: 8, borderColor: '#ffffff', shadow: true, filter: 'vivid' },
+      date: { font: 'bungee', size: 26, color: '#e0468e' },
+      caption: { text: 'pop pop bubblegum 🫧', font: 'quicksand', size: 28, color: '#e0468e' },
+      decor: trio('🫧', '🍬', { cs: 62, ss: 42, rot: 12 })
+    }),
+
+    /* ---------- 🧸 Cute & Lucu ---------- */
+    tpl('cute-bear', 'Cute Bear', 'cute', 4, {
       bgStyle: { palette: 'sky', pattern: 'confetti' }, radius: 36,
       slot: { shape: 'round', borderWidth: 10, borderColor: '#fff3d6', shadow: true, filter: 'none' },
       date: { font: 'quicksand', size: 30, color: '#4a6fa5' },
@@ -212,7 +252,337 @@
         { type: 'sticker', text: '🎈', x: 0.9, y: 0.05, size: 46, rot: 8 },
         { type: 'sticker', text: '⭐', x: 0.5, y: 0.97, size: 38, rot: 0 }
       ]
-    }
+    }),
+    tpl('bunny-hop', 'Bunny Hop', 'cute', 4, {
+      bgStyle: { palette: 'sakura', pattern: 'dots' }, radius: 36,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'pink' },
+      date: { font: 'quicksand', size: 30, color: '#d65588' },
+      caption: { text: 'some bunny loves you 🐰', font: 'quicksand', size: 28, color: '#d65588' },
+      decor: trio('🐰', '🥕', { cs: 64, ss: 42, rot: 14 })
+    }),
+    tpl('cat-cafe', 'Cat Cafe', 'cute', 4, {
+      bgStyle: { palette: 'cream', pattern: 'checker' }, radius: 30,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#fff7ee', shadow: true, filter: 'warm' },
+      date: { font: 'quicksand', size: 30, color: '#8a5a3c' },
+      caption: { text: 'purrfect day 🐱', font: 'quicksand', size: 30, color: '#8a5a3c' },
+      decor: trio('🐱', '🐾', { cs: 62, ss: 40, rot: 12 })
+    }),
+    tpl('puppy-love', 'Puppy Love', 'cute', 4, {
+      bgStyle: { palette: 'butter', pattern: 'dots' }, radius: 36,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'vivid' },
+      date: { font: 'quicksand', size: 30, color: '#a5702a' },
+      caption: { text: 'puppy love 🐶', font: 'quicksand', size: 30, color: '#a5702a' },
+      decor: trio('🐶', '🦴', { cs: 64, ss: 42, rot: 14 })
+    }),
+    tpl('duckling', 'Duckling', 'cute', 4, {
+      bgStyle: { palette: 'butter', pattern: 'waves' }, radius: 34,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'warm' },
+      date: { font: 'quicksand', size: 30, color: '#b07a1e' },
+      caption: { text: 'just ducky 🐥', font: 'quicksand', size: 30, color: '#b07a1e' },
+      decor: trio('🐥', '🌼', { cs: 62, ss: 42, rot: 12 })
+    }),
+    tpl('panda-time', 'Panda Time', 'cute', 4, {
+      bgStyle: { palette: 'mint', pattern: 'dots' }, radius: 34,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'none' },
+      date: { font: 'quicksand', size: 30, color: '#2f7d62' },
+      caption: { text: 'panda-monium 🐼', font: 'quicksand', size: 30, color: '#2f7d62' },
+      decor: trio('🐼', '🎋', { cs: 64, ss: 42, rot: 12 })
+    }),
+    tpl('froggy', 'Froggy', 'cute', 4, {
+      bgStyle: { palette: 'forest', pattern: 'bubbles' }, radius: 34,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'vivid' },
+      date: { font: 'quicksand', size: 30, color: '#2f7a4d' },
+      caption: { text: 'froggy fresh 🐸', font: 'quicksand', size: 30, color: '#2f7a4d' },
+      decor: trio('🐸', '🍃', { cs: 64, ss: 42, rot: 14 })
+    }),
+    tpl('unicorn-dream', 'Unicorn Dream', 'cute', 4, {
+      bgStyle: { palette: 'candy', pattern: 'stars' }, radius: 34,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'pink' },
+      date: { font: 'pacifico', size: 30, color: '#c048a8' },
+      caption: { text: 'unicorn dream 🦄', font: 'pacifico', size: 30, color: '#c048a8' },
+      decor: trio('🦄', '🌈', { cs: 64, ss: 44, rot: 14 })
+    }),
+    tpl('star-buddy', 'Star Buddy', 'cute', 4, {
+      bgStyle: { palette: 'lavender', pattern: 'stars' }, radius: 34,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#fff9e6', shadow: true, filter: 'cool' },
+      date: { font: 'quicksand', size: 30, color: '#5b4bb5' },
+      caption: { text: 'you are my star ⭐', font: 'quicksand', size: 30, color: '#5b4bb5' },
+      decor: trio('⭐', '✨', { cs: 60, ss: 42, rot: 10 })
+    }),
+    tpl('koala-hug', 'Koala Hug', 'cute', 4, {
+      bgStyle: { palette: 'sky', pattern: 'bubbles' }, radius: 36,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'fade' },
+      date: { font: 'quicksand', size: 30, color: '#3f6a9c' },
+      caption: { text: 'koala-ty time 🐨', font: 'quicksand', size: 30, color: '#3f6a9c' },
+      decor: trio('🐨', '🌿', { cs: 64, ss: 42, rot: 12 })
+    }),
+    tpl('little-fox', 'Little Fox', 'cute', 4, {
+      bgStyle: { palette: 'peach', pattern: 'stripes' }, radius: 30,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#fff7ef', shadow: true, filter: 'warm' },
+      date: { font: 'quicksand', size: 30, color: '#b0562f' },
+      caption: { text: 'you are foxy 🦊', font: 'quicksand', size: 30, color: '#b0562f' },
+      decor: trio('🦊', '🍂', { cs: 62, ss: 42, rot: 14 })
+    }),
+    tpl('penguin-club', 'Penguin Club', 'cute', 4, {
+      bgStyle: { palette: 'ocean', pattern: 'dots' }, radius: 34,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'cool' },
+      date: { font: 'quicksand', size: 30, color: '#2a6aa0' },
+      caption: { text: 'penguin club 🐧', font: 'quicksand', size: 30, color: '#2a6aa0' },
+      decor: trio('🐧', '❄️', { cs: 64, ss: 40, rot: 10 })
+    }),
+
+    /* ---------- 💿 Y2K & Retro ---------- */
+    tpl('y2k', 'Y2K Glow', 'y2k', 4, {
+      bgStyle: { palette: 'lavender', pattern: 'stars' }, radius: 20,
+      slot: { shape: 'round', borderWidth: 6, borderColor: '#34386e', shadow: true, filter: 'cool' },
+      date: { font: 'bungee', size: 28, color: '#34386e' },
+      caption: { text: 'Y2K BABY', font: 'bungee', size: 30, color: '#34386e' },
+      decor: [
+        { type: 'sticker', text: '⭐', x: 0.5, y: 0.028, size: 52, rot: 0 },
+        { type: 'sticker', text: '✨', x: 0.12, y: 0.05, size: 46, rot: 0 },
+        { type: 'sticker', text: '✨', x: 0.88, y: 0.05, size: 46, rot: 0 },
+        { type: 'sticker', text: '🦋', x: 0.9, y: 0.965, size: 46, rot: 12 }
+      ]
+    }),
+    tpl('cyber-babe', 'Cyber Babe', 'y2k', 4, {
+      bgStyle: { palette: 'neon', pattern: 'grid' }, radius: 18,
+      slot: { shape: 'rect', borderWidth: 6, borderColor: '#66f2ff', shadow: true, filter: 'cool' },
+      date: { font: 'bungee', size: 26, color: '#66f2ff' },
+      caption: { text: 'CYBER BABE', font: 'bungee', size: 30, color: '#66f2ff' },
+      decor: trio('💿', '⚡', { cs: 58, ss: 42, rot: 10 })
+    }),
+    tpl('chrome-heart', 'Chrome Heart', 'y2k', 4, {
+      bgStyle: { palette: 'sky', pattern: 'stars' }, radius: 22,
+      slot: { shape: 'round', borderWidth: 6, borderColor: '#7f9be8', shadow: true, filter: 'vivid' },
+      date: { font: 'bungee', size: 26, color: '#34418a' },
+      caption: { text: 'CHROME HEART', font: 'bungee', size: 28, color: '#34418a' },
+      decor: trio('💙', '✨', { cs: 60, ss: 42, rot: 10 })
+    }),
+    tpl('pixel-love', 'Pixel Love', 'y2k', 4, {
+      bgStyle: { palette: 'grape', pattern: 'checker' }, radius: 10,
+      slot: { shape: 'rect', borderWidth: 8, borderColor: '#2b1b55', shadow: true, filter: 'vivid' },
+      date: { font: 'mono', size: 28, color: '#2b1b55' },
+      caption: { text: 'PIXEL LOVE', font: 'mono', size: 28, color: '#2b1b55' },
+      decor: trio('👾', '🎮', { cs: 60, ss: 42, rot: 8 })
+    }),
+    tpl('retro-tv', 'Retro TV', 'y2k', 4, {
+      bgStyle: { palette: 'lavender', pattern: 'stripes' }, radius: 26,
+      slot: { shape: 'round', borderWidth: 8, borderColor: '#ffffff', shadow: true, filter: 'vintage' },
+      date: { font: 'mono', size: 28, color: '#4b3a9a' },
+      caption: { text: 'stay tuned 📺', font: 'bungee', size: 26, color: '#4b3a9a' },
+      decor: trio('📺', '📼', { cs: 60, ss: 42, rot: 12 })
+    }),
+    tpl('disco-night', 'Disco Night', 'y2k', 4, {
+      bgStyle: { palette: 'neon', pattern: 'confetti' }, radius: 26,
+      slot: { shape: 'round', borderWidth: 8, borderColor: '#ffd166', shadow: true, filter: 'vivid' },
+      date: { font: 'bungee', size: 26, color: '#ffd166' },
+      caption: { text: 'DISCO NIGHT', font: 'bungee', size: 28, color: '#ffd166' },
+      decor: trio('🪩', '✨', { cs: 62, ss: 42, rot: 12 })
+    }),
+    tpl('flip-phone', 'Flip Phone', 'y2k', 4, {
+      bgStyle: { palette: 'sky', pattern: 'grid' }, radius: 22,
+      slot: { shape: 'round', borderWidth: 6, borderColor: '#ffffff', shadow: true, filter: 'cool' },
+      date: { font: 'mono', size: 28, color: '#2f4f8f' },
+      caption: { text: 'call me maybe 📱', font: 'mono', size: 26, color: '#2f4f8f' },
+      decor: trio('📱', '💌', { cs: 58, ss: 40, rot: 12 })
+    }),
+    tpl('mixtape', 'Mixtape', 'y2k', 4, {
+      bgStyle: { palette: 'grape', pattern: 'waves' }, radius: 24,
+      slot: { shape: 'round', borderWidth: 8, borderColor: '#f2e9ff', shadow: true, filter: 'vintage' },
+      date: { font: 'mono', size: 28, color: '#4b2d8f' },
+      caption: { text: 'our mixtape 🎵', font: 'pacifico', size: 30, color: '#4b2d8f' },
+      decor: trio('🎵', '📻', { cs: 58, ss: 42, rot: 12 })
+    }),
+
+    /* ---------- 🌿 Alam & Segar ---------- */
+    tpl('mint', 'Mint Fresh', 'nature', 2, {
+      bgStyle: { palette: 'mint', pattern: 'dots' }, radius: 34,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'vivid' },
+      date: { font: 'quicksand', size: 30, color: '#237a5e' },
+      caption: { text: 'fresh & happy 🌿', font: 'quicksand', size: 30, color: '#237a5e' },
+      decor: trio('🍀', '🌿', { cs: 58, ss: 46, rot: 10 })
+    }),
+    tpl('sunset', 'Sunset Peach', 'nature', 6, {
+      bgStyle: { palette: 'butter', pattern: 'stripes' }, radius: 24,
+      slot: { shape: 'round', borderWidth: 8, borderColor: '#ffffff', shadow: true, filter: 'warm' },
+      date: { font: 'pacifico', size: 30, color: '#c2542f' },
+      caption: { text: 'sunset with you 🌅', font: 'pacifico', size: 28, color: '#c2542f' },
+      decor: trio('🌅', '☁️', { cs: 54, ss: 46, rot: 8 })
+    }),
+    tpl('ocean-breeze', 'Ocean Breeze', 'nature', 4, {
+      bgStyle: { palette: 'ocean', pattern: 'waves' }, radius: 30,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'cool' },
+      date: { font: 'quicksand', size: 30, color: '#256b9c' },
+      caption: { text: 'ocean breeze 🌊', font: 'quicksand', size: 30, color: '#256b9c' },
+      decor: trio('🌊', '🐚', { cs: 60, ss: 42, rot: 12 })
+    }),
+    tpl('forest-camp', 'Forest Camp', 'nature', 4, {
+      bgStyle: { palette: 'forest', pattern: 'none' }, radius: 24,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#fffdf5', shadow: true, filter: 'warm' },
+      date: { font: 'quicksand', size: 30, color: '#33684a' },
+      caption: { text: 'camping with you 🏕️', font: 'quicksand', size: 28, color: '#33684a' },
+      decor: trio('🏕️', '🌲', { cs: 58, ss: 46, rot: 6 })
+    }),
+    tpl('sunflower', 'Sunflower', 'nature', 4, {
+      bgStyle: { palette: 'butter', pattern: 'dots' }, radius: 34,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#fffdf2', shadow: true, filter: 'warm' },
+      date: { font: 'quicksand', size: 30, color: '#a87a12' },
+      caption: { text: 'you are my sunshine 🌻', font: 'pacifico', size: 28, color: '#a87a12' },
+      decor: trio('🌻', '🌼', { cs: 62, ss: 42, rot: 12 })
+    }),
+    tpl('lavender-field', 'Lavender Field', 'nature', 4, {
+      bgStyle: { palette: 'lavender', pattern: 'waves' }, radius: 30,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'fade' },
+      date: { font: 'playfair', size: 32, color: '#5b3fa8' },
+      caption: { text: 'lavender haze 💜', font: 'playfair', size: 30, color: '#5b3fa8' },
+      decor: trio('💜', '🌷', { cs: 56, ss: 42, rot: 12 })
+    }),
+    tpl('spring-bloom', 'Spring Bloom', 'nature', 4, {
+      bgStyle: { palette: 'mint', pattern: 'hearts' }, radius: 34,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'vivid' },
+      date: { font: 'quicksand', size: 30, color: '#2c8466' },
+      caption: { text: 'spring bloom 🌸', font: 'quicksand', size: 30, color: '#2c8466' },
+      decor: trio('🌸', '🌷', { cs: 62, ss: 42, rot: 12 })
+    }),
+    tpl('cherry-blossom', 'Cherry Blossom', 'nature', 4, {
+      bgStyle: { palette: 'sakura', pattern: 'hearts' }, radius: 30,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'pink' },
+      date: { font: 'playfair', size: 32, color: '#b8456c' },
+      caption: { text: 'sakura season 🌸', font: 'playfair', size: 30, color: '#b8456c' },
+      decor: trio('🌸', '🌺', { cs: 62, ss: 42, rot: 14 })
+    }),
+    tpl('rainy-day', 'Rainy Day', 'nature', 4, {
+      bgStyle: { palette: 'sky', pattern: 'dots' }, radius: 30,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'cool' },
+      date: { font: 'quicksand', size: 30, color: '#3d6aa0' },
+      caption: { text: 'rainy day cuddle ☔', font: 'quicksand', size: 28, color: '#3d6aa0' },
+      decor: trio('☔', '☁️', { cs: 58, ss: 44, rot: 10 })
+    }),
+    tpl('cactus-club', 'Cactus Club', 'nature', 4, {
+      bgStyle: { palette: 'forest', pattern: 'checker' }, radius: 30,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'vivid' },
+      date: { font: 'quicksand', size: 30, color: '#2f7a4d' },
+      caption: { text: 'cactus club 🌵', font: 'quicksand', size: 30, color: '#2f7a4d' },
+      decor: trio('🌵', '🌞', { cs: 60, ss: 42, rot: 10 })
+    }),
+
+    /* ---------- 🌙 Elegan Gelap ---------- */
+    tpl('midnight', 'Midnight Elegant', 'dark', 3, {
+      bgStyle: { palette: 'mono', pattern: 'stars' }, radius: 16,
+      slot: { shape: 'rect', borderWidth: 8, borderColor: '#f5e6c8', shadow: true, filter: 'vintage' },
+      date: { font: 'playfair-bold', size: 32, color: '#ffe9b0' },
+      caption: { text: 'forever & always', font: 'playfair', size: 32, color: '#ffe9b0' },
+      decor: [
+        { type: 'sticker', text: '🌙', x: 0.5, y: 0.03, size: 58, rot: 0 },
+        { type: 'sticker', text: '✨', x: 0.1, y: 0.045, size: 42, rot: 0 },
+        { type: 'sticker', text: '✨', x: 0.9, y: 0.045, size: 42, rot: 0 }
+      ]
+    }),
+    tpl('starry-night', 'Starry Night', 'dark', 4, {
+      bgStyle: { palette: 'mono', pattern: 'stars' }, radius: 20,
+      slot: { shape: 'round', borderWidth: 8, borderColor: '#ffe9b0', shadow: true, filter: 'cool' },
+      date: { font: 'playfair', size: 30, color: '#ffe9b0' },
+      caption: { text: 'under the stars 🌟', font: 'playfair', size: 30, color: '#ffe9b0' },
+      decor: trio('🌟', '✨', { cs: 58, ss: 40, rot: 8 })
+    }),
+    tpl('noir', 'Noir Classic', 'dark', 4, {
+      bgStyle: { palette: 'mono', pattern: 'none' }, radius: 8,
+      slot: { shape: 'rect', borderWidth: 10, borderColor: '#f3f3f3', shadow: false, filter: 'bw' },
+      date: { font: 'playfair-bold', size: 30, color: '#f3f3f3' },
+      caption: { text: 'monochrome 🖤', font: 'playfair', size: 30, color: '#f3f3f3' },
+      decor: [
+        { type: 'sticker', text: '🖤', x: 0.5, y: 0.032, size: 50, rot: 0 },
+        { type: 'sticker', text: '🤍', x: 0.1, y: 0.05, size: 38, rot: -10 },
+        { type: 'sticker', text: '🤍', x: 0.9, y: 0.05, size: 38, rot: 10 }
+      ]
+    }),
+    tpl('neon-love', 'Neon Love', 'dark', 4, {
+      bgStyle: { palette: 'neon', pattern: 'hearts' }, radius: 26,
+      slot: { shape: 'round', borderWidth: 8, borderColor: '#ff6bd6', shadow: true, filter: 'vivid' },
+      date: { font: 'bungee', size: 26, color: '#ff8fe0' },
+      caption: { text: 'NEON LOVE', font: 'bungee', size: 30, color: '#ff8fe0' },
+      decor: trio('💜', '💗', { cs: 58, ss: 42, rot: 12 })
+    }),
+    tpl('royal-night', 'Royal Night', 'dark', 4, {
+      bgStyle: { palette: 'grape', pattern: 'stars' }, radius: 18,
+      slot: { shape: 'rect', borderWidth: 8, borderColor: '#f5e6c8', shadow: true, filter: 'vintage' },
+      date: { font: 'playfair-bold', size: 32, color: '#3a2470' },
+      caption: { text: 'royal night 👑', font: 'playfair', size: 30, color: '#3a2470' },
+      decor: trio('👑', '✨', { cs: 58, ss: 42, rot: 10 })
+    }),
+    tpl('midnight-rose', 'Midnight Rose', 'dark', 4, {
+      bgStyle: { palette: 'mono', pattern: 'dots' }, radius: 24,
+      slot: { shape: 'round', borderWidth: 8, borderColor: '#ffd7e3', shadow: true, filter: 'vintage' },
+      date: { font: 'playfair', size: 30, color: '#ffd7e3' },
+      caption: { text: 'midnight rose 🌹', font: 'playfair', size: 30, color: '#ffd7e3' },
+      decor: trio('🌹', '🖤', { cs: 58, ss: 40, rot: 12 })
+    }),
+    tpl('galaxy', 'Galaxy', 'dark', 4, {
+      bgStyle: { palette: 'neon', pattern: 'bubbles' }, radius: 28,
+      slot: { shape: 'round', borderWidth: 8, borderColor: '#c9b8ff', shadow: true, filter: 'cool' },
+      date: { font: 'bungee', size: 26, color: '#c9b8ff' },
+      caption: { text: 'lost in your galaxy 🪐', font: 'quicksand', size: 28, color: '#c9b8ff' },
+      decor: trio('🪐', '✨', { cs: 60, ss: 42, rot: 10 })
+    }),
+
+    /* ---------- 🤍 Minimal & Polos ---------- */
+    tpl('korean', 'Korean Minimal', 'minimal', 4, {
+      bgStyle: { palette: 'cream', pattern: 'none' }, radius: 22,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'fade' },
+      date: { font: 'mono', size: 28, color: '#ff8552' },
+      caption: { text: 'our four cuts', font: 'quicksand', size: 30, color: '#5a4a3d' },
+      decor: [
+        { type: 'sticker', text: '🤍', x: 0.5, y: 0.028, size: 44, rot: 0 },
+        { type: 'sticker', text: '🫧', x: 0.09, y: 0.05, size: 42, rot: 0 },
+        { type: 'sticker', text: '🫧', x: 0.91, y: 0.05, size: 42, rot: 0 }
+      ]
+    }),
+    tpl('clean-white', 'Clean White', 'minimal', 4, {
+      bgStyle: { palette: 'cream', pattern: 'none' }, radius: 18,
+      slot: { shape: 'round', borderWidth: 8, borderColor: '#ece6df', shadow: true, filter: 'none' },
+      date: { font: 'quicksand', size: 30, color: '#6b625a' },
+      caption: { text: 'just us 🤍', font: 'quicksand', size: 30, color: '#6b625a' },
+      decor: [
+        { type: 'sticker', text: '🤍', x: 0.5, y: 0.03, size: 46, rot: 0 }
+      ]
+    }),
+    tpl('soft-linen', 'Soft Linen', 'minimal', 4, {
+      bgStyle: { palette: 'cream', pattern: 'grid' }, radius: 24,
+      slot: { shape: 'round', borderWidth: 8, borderColor: '#ffffff', shadow: true, filter: 'fade' },
+      date: { font: 'playfair', size: 30, color: '#7a6a58' },
+      caption: { text: 'soft & simple 🌾', font: 'playfair', size: 30, color: '#7a6a58' },
+      decor: trio('🌾', '🍃', { cs: 52, ss: 38, rot: 10 })
+    }),
+    tpl('pastel-grid', 'Pastel Grid', 'minimal', 4, {
+      bgStyle: { palette: 'lavender', pattern: 'grid' }, radius: 20,
+      slot: { shape: 'round', borderWidth: 8, borderColor: '#ffffff', shadow: false, filter: 'fade' },
+      date: { font: 'mono', size: 28, color: '#5b4bb5' },
+      caption: { text: 'pastel mood ✨', font: 'quicksand', size: 28, color: '#5b4bb5' },
+      decor: trio('✨', '🫧', { cs: 52, ss: 38, rot: 10 })
+    }),
+    tpl('beige-aesthetic', 'Beige Aesthetic', 'minimal', 4, {
+      bgStyle: { palette: 'cocoa', pattern: 'none' }, radius: 22,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#fffaf3', shadow: true, filter: 'vintage' },
+      date: { font: 'playfair', size: 30, color: '#6b4f38' },
+      caption: { text: 'cozy vibes 🕊️', font: 'playfair', size: 30, color: '#6b4f38' },
+      decor: trio('🕊️', '🤎', { cs: 52, ss: 38, rot: 10 })
+    }),
+    tpl('sage-calm', 'Sage Calm', 'minimal', 4, {
+      bgStyle: { palette: 'forest', pattern: 'none' }, radius: 26,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'fade' },
+      date: { font: 'quicksand', size: 30, color: '#3d6e54' },
+      caption: { text: 'sage & calm 🌿', font: 'quicksand', size: 30, color: '#3d6e54' },
+      decor: trio('🌿', '🍃', { cs: 52, ss: 38, rot: 10 })
+    }),
+    tpl('mono-line', 'Mono Line', 'minimal', 4, {
+      bgStyle: { palette: 'sky', pattern: 'grid' }, radius: 12,
+      slot: { shape: 'rect', borderWidth: 6, borderColor: '#2c3e66', shadow: false, filter: 'cool' },
+      date: { font: 'mono', size: 28, color: '#2c3e66' },
+      caption: { text: 'minimal line ◻️', font: 'mono', size: 26, color: '#2c3e66' },
+      decor: [
+        { type: 'sticker', text: '◻️', x: 0.5, y: 0.032, size: 44, rot: 0 }
+      ]
+    })
   ];
 
   function normalizeBgStyle(raw) {
@@ -1036,6 +1406,7 @@
     PHOTO_FILTERS,
     POSE_IDEAS,
     TEMPLATES,
+    TEMPLATE_CATS,
     STRIP_W,
     STRIP_H,
     COL_X,

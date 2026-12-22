@@ -82,7 +82,7 @@
     ctx.fillRect(0, 0, W, H);
     if (pat === 'none') return;
 
-    const dark = pal.id === 'mono';
+    const dark = pal.id === 'mono' || pal.id === 'neon';
     const rnd = mulberry(hashStr(pal.id + '|' + pat));
     ctx.save();
 
@@ -156,6 +156,41 @@
           ctx.fillRect(-w / 2, -h / 2, w, h);
         }
         ctx.restore();
+      }
+    } else if (pat === 'checker') {
+      const step = 72 * u;
+      ctx.fillStyle = pal.accent;
+      ctx.globalAlpha = dark ? 0.10 : 0.13;
+      for (let y = 0, row = 0; y < H; y += step, row++) {
+        for (let x = (row % 2) * step; x < W; x += step * 2) ctx.fillRect(x, y, step, step);
+      }
+    } else if (pat === 'bubbles') {
+      for (let i = 0; i < 34; i++) {
+        const x = rnd() * W, y = rnd() * H, r = (16 + rnd() * 44) * u;
+        ctx.globalAlpha = 0.22 + rnd() * 0.3;
+        ctx.strokeStyle = i % 2 ? pal.accent : (dark ? '#ffffff' : '#ffffff');
+        ctx.lineWidth = (4 + rnd() * 4) * u;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(x - r * 0.34, y - r * 0.34, r * 0.16, 0, Math.PI * 2);
+        ctx.fillStyle = dark ? '#ffffff' : '#ffffff';
+        ctx.fill();
+      }
+    } else if (pat === 'waves') {
+      ctx.strokeStyle = pal.accent;
+      ctx.globalAlpha = dark ? 0.25 : 0.32;
+      ctx.lineWidth = 5 * u;
+      ctx.lineCap = 'round';
+      const amp = 16 * u, wl = 170 * u;
+      for (let y = 60 * u; y < H + amp; y += 110 * u) {
+        ctx.beginPath();
+        for (let x = -wl; x <= W + wl; x += 8 * u) {
+          const yy = y + Math.sin((x / wl) * Math.PI * 2 + (y * 0.01)) * amp;
+          if (x === -wl) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+        }
+        ctx.stroke();
       }
     }
     ctx.restore();
