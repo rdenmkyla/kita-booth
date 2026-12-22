@@ -1,7 +1,11 @@
 /*
- * Galeri template siap pakai — dipakai di editor Frame Custom & modal "Template"
- * di room/lobby. Nge-render pencarian, kategori, grid thumbnail (di-cache),
- * dan tombol acak. Klik kartu → manggil opts.onPick(tpl).
+ * Galeri template siap pakai — dipakai di halaman Pilih Frame.
+ * Nge-render pencarian, kategori, grid thumbnail (di-cache), dan tombol acak.
+ * Klik kartu → manggil opts.onPick(tpl).
+ *
+ * opts.extra: daftar item tambahan di luar PB.Frames.TEMPLATES
+ *   [{ id, name, cat, poses, frame }] — dipakai buat 4 frame bawaan (cat 'builtin')
+ *   supaya muncul di galeri yang sama sebagai kategori "Bawaan".
  */
 (function () {
   'use strict';
@@ -36,7 +40,7 @@
       return;
     }
     try {
-      const frame = F.buildTemplateFrame(tpl);
+      const frame = tpl.frame || F.buildTemplateFrame(tpl);
       PB.Strip.render(canvas, frame, { a: [], b: [] }, { dateOn: false }).then(() => {
         try { thumbCache.set(tpl.id, canvas.toDataURL('image/png')); } catch (e) { /* diam */ }
       }).catch(() => {});
@@ -45,7 +49,9 @@
 
   /**
    * @param {HTMLElement} container
-   * @param {{ ids?: object, onPick?: (tpl) => void }} opts
+   * @param {{ ids?: object, extra?: Array, onPick?: (item) => void }} opts
+   *   onPick menerima item galeri: untuk template biasa { id, name, cat, poses },
+   *   untuk frame bawaan ditambah { builtin: true, frame }.
    */
   function mount(container, opts = {}) {
     if (!container) return null;
@@ -53,11 +59,12 @@
       search: 'tpl-search', cats: 'tpl-cats', grid: 'tpl-grid', empty: 'tpl-empty', count: 'tpl-count'
     }, opts.ids || {});
     const st = { cat: 'all', q: '' };
+    const all = [...(opts.extra || []), ...F.TEMPLATES];
 
     container.innerHTML =
-      '<div class="tpl-toolbar"><input id="' + ids.search + '" class="input input-sm tpl-search" type="search" placeholder="Cari template… (mis. bear, y2k, natal, 2 pose)" autocomplete="off" aria-label="Cari template"></div>' +
+      '<div class="tpl-toolbar"><input id="' + ids.search + '" class="input input-sm tpl-search" type="search" placeholder="Cari template… (mis. bear, y2k, natal, valentine, pasangan)" autocomplete="off" aria-label="Cari template"></div>' +
       '<div id="' + ids.cats + '" class="tpl-cats" role="tablist" aria-label="Kategori template"></div>' +
-      '<div id="' + ids.grid + '" class="template-grid" role="group" aria-label="Template frame"></div>' +
+      '<div id="' + ids.grid + '" class="template-grid tpl-page-grid" role="group" aria-label="Template frame"></div>' +
       '<p id="' + ids.empty + '" class="hint hidden">Nggak ada template yang cocok — coba kata kunci lain atau kategori lain ya.</p>';
 
     const elSearch = container.querySelector('#' + ids.search);
@@ -67,8 +74,11 @@
 
     function renderCats() {
       elCats.innerHTML = '';
-      for (const c of F.TEMPLATE_CATS) {
-        const count = c.id === 'all' ? F.TEMPLATES.length : F.TEMPLATES.filter((t) => t.cat === c.id).length;
+      const cats = opts.extra && opts.extra.length
+        ? [{ id: 'all', label: 'Semua' }, { id: 'builtin', label: '⭐ Bawaan' }].concat(F.TEMPLATE_CATS.filter((c) => c.id !== 'all'))
+        : F.TEMPLATE_CATS;
+      for (const c of cats) {
+        const count = c.id === 'all' ? all.length : all.filter((t) => t.cat === c.id).length;
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'tpl-cat' + (st.cat === c.id ? ' selected' : '');
@@ -79,13 +89,13 @@
         elCats.appendChild(b);
       }
       const cnt = document.getElementById(ids.count);
-      if (cnt) cnt.textContent = F.TEMPLATES.length + ' template';
+      if (cnt) cnt.textContent = all.length + ' frame';
     }
 
     function render() {
       renderCats();
       elGrid.innerHTML = '';
-      const list = F.TEMPLATES.filter((t) => matches(t, st));
+      const list = all.filter((t) => matches(t, st));
       elEmpty.classList.toggle('hidden', list.length > 0);
       for (const tpl of list) {
         const btn = document.createElement('button');
@@ -121,7 +131,7 @@
     elGrid.addEventListener('click', (ev) => {
       const b = ev.target.closest('[data-template]');
       if (!b) return;
-      const tpl = F.TEMPLATES.find((t) => t.id === b.dataset.template);
+      const tpl = all.find((t) => t.id === b.dataset.template);
       if (tpl && opts.onPick) opts.onPick(tpl);
     });
 
@@ -129,8 +139,8 @@
     return {
       refresh: render,
       random() {
-        const pool = F.TEMPLATES.filter((t) => matches(t, st));
-        const arr = pool.length ? pool : F.TEMPLATES;
+        const pool = all.filter((t) => matches(t, st));
+        const arr = pool.length ? pool : all;
         return arr[Math.floor(Math.random() * arr.length)];
       }
     };

@@ -26,7 +26,7 @@
       <header class="hero">
         <div class="logo" aria-label="kita booth">kita<span>·</span>booth</div>
         <p class="tagline">Photobooth jarak jauh buat kalian berdua 💕</p>
-        <p class="sub">Gratis, tanpa install, dan foto kalian nggak disimpan di server mana pun.</p>
+        <p class="sub">Pilih frame, foto bareng dari beda tempat, unduh stripnya. Gratis, tanpa install, dan foto kalian nggak disimpan di server mana pun.</p>
       </header>
 
       <div class="lobby-grid">
@@ -34,7 +34,7 @@
           <label class="field-label" for="input-name">Nama panggilan kamu</label>
           <input id="input-name" class="input" type="text" maxlength="16" placeholder="mis. Sayang" autocomplete="nickname" aria-label="Nama panggilan">
 
-          <button id="btn-create-room" class="btn primary big full" type="button">Buat Room</button>
+          <button id="btn-create-room" class="btn primary big full" type="button">Buat Room 📷</button>
 
           <div class="or"><span>atau gabung ke room pasangan</span></div>
           <div class="join-row">
@@ -43,11 +43,6 @@
           </div>
 
           <button id="btn-solo" class="btn ghost full" type="button">Langsung Mode Solo →</button>
-
-          <div class="lobby-links">
-            <button id="btn-lobby-editor" class="link-btn" type="button">🎨 Bikin frame custom / pakai template</button>
-          </div>
-
           <p id="config-note" class="hint"></p>
         </div>
 
@@ -55,7 +50,7 @@
           <span class="preview-tape tape-a"></span>
           <span class="preview-tape tape-b"></span>
           <canvas id="lobby-preview-canvas" width="324" height="810"></canvas>
-          <p class="preview-caption">4 frame bawaan · 66 template custom · frame sesukamu</p>
+          <p class="preview-caption">4 frame bawaan · 90 template · tinggal pilih</p>
         </div>
       </div>
 
@@ -63,7 +58,81 @@
     </div>
   </section>
 
-  <!-- ============================ ROOM ============================ -->
+  <!-- ============================ PILIH FRAME ============================ -->
+  <section id="view-frame" class="view hidden">
+    <div class="framepage-wrap">
+      <header class="room-top">
+        <button id="btn-leave-frame" class="btn tiny ghost" type="button">← Keluar</button>
+        <div class="brand-mini">kita<span>·</span>booth</div>
+        <div id="frame-room-code-wrap" class="room-code hidden">
+          <span class="room-code-label">Kode room</span>
+          <strong id="frame-room-code-text">----</strong>
+          <button id="btn-copy-link-frame" class="btn tiny secondary" type="button" title="Salin link undangan room">🔗 Link</button>
+        </div>
+      </header>
+
+      <div class="framepage-head">
+        <h1>Pilih Frame 📸</h1>
+        <p id="frame-status" class="hint frame-status"></p>
+        <p id="frame-wait" class="hint hidden">Menunggu pasangan masuk… setelah dia gabung, tombol Lanjut Foto aktif.</p>
+      </div>
+
+      <div class="framepage-grid">
+        <!-- Daftar semua frame -->
+        <section class="framepage-list card">
+          <div class="section-head">
+            <h2>Semua Frame <span id="frame-count" class="tpl-count"></span></h2>
+            <button id="btn-frame-random" class="btn tiny secondary" type="button" title="Pilih frame acak">🎲 Acak</button>
+          </div>
+          <div id="frame-picker-page"></div>
+          <label class="switch-row compact">
+            <input type="checkbox" id="toggle-date-frame" checked>
+            <span>Stempel tanggal</span>
+          </label>
+          <label class="opt-check solo-only hidden" id="solo-both-row-frame"><input type="checkbox" id="toggle-solo-both-frame"><span>Isi kolom B juga (solo)</span></label>
+        </section>
+
+        <!-- Preview -->
+        <aside class="framepage-preview">
+          <div class="card preview-card">
+            <div class="pv-tabs" role="tablist" aria-label="Jenis preview">
+              <button id="tab-pv-hasil" class="pv-tab selected" type="button" role="tab" aria-selected="true">Hasil Strip</button>
+              <button id="tab-pv-saat" class="pv-tab" type="button" role="tab" aria-selected="false">Saat Foto 📷</button>
+            </div>
+            <h2 id="pv-name">—</h2>
+            <p id="pv-meta" class="hint"></p>
+
+            <div id="pv-hasil" class="pv-pane">
+              <div class="strip-holder pv-holder">
+                <canvas id="preview-strip-canvas" width="432" height="1080" aria-label="Preview hasil strip"></canvas>
+              </div>
+              <p class="hint center">Begini kira-kira hasil akhirnya (foto dummy).</p>
+            </div>
+
+            <div id="pv-saat" class="pv-pane hidden">
+              <div class="pv-cam">
+                <canvas id="preview-cam-canvas" width="360" height="480" aria-label="Preview panduan saat foto"></canvas>
+                <div class="pv-cam-label">Posisikan dirimu di kotak panduan ini</div>
+                <div class="pv-countdown">5</div>
+              </div>
+              <p class="hint center">Kotak panduan ini yang kamu lihat pas sesi foto (countdown 5 detik, selalu di tengah).</p>
+            </div>
+
+            <div class="pose-picker" id="pose-picker" aria-label="Jumlah foto per strip">
+              <span class="field-label">Berapa foto?</span>
+              <div class="pose-opts" id="pose-opts"></div>
+              <p id="pose-hint" class="hint small"></p>
+            </div>
+
+            <button id="btn-to-photo" class="btn primary big full" type="button" disabled>Lanjut Foto →</button>
+            <p id="pv-wait" class="hint center hidden">Tunggu pasangan masuk dulu ya…</p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================ SESI FOTO ============================ -->
   <section id="view-room" class="view hidden">
     <div class="room-wrap">
       <header class="room-top">
@@ -80,6 +149,10 @@
       <div class="room-grid">
         <!-- Kamera -->
         <section class="stage card">
+          <div class="stage-head">
+            <button id="btn-change-frame" class="btn tiny ghost" type="button">← Ganti Frame</button>
+            <span id="stage-frame-name" class="hint small"></span>
+          </div>
           <div class="cam-frame" id="cam-frame">
             <video id="camera-video" class="cam-video" autoplay playsinline muted></video>
             <canvas id="cam-overlay" class="cam-overlay" width="360" height="480" aria-hidden="true"></canvas>
@@ -90,9 +163,7 @@
               <p class="hint">Kalau macet, ketuk di sini buat coba lagi.</p>
             </div>
 
-            <div id="pose-idea" class="pose-idea hidden"></div>
-            <div id="burst-picker" class="burst-picker hidden"></div>
-            <div id="countdown" class="countdown hidden">3</div>
+            <div id="countdown" class="countdown hidden">5</div>
             <div id="flash" class="flash"></div>
 
             <div class="cam-top">
@@ -102,7 +173,6 @@
             <div class="cam-bottom">
               <div id="pose-dots" class="pose-dots" aria-label="Progres pose"></div>
               <div class="cam-tools">
-                <button id="btn-overlay" class="chip" type="button" aria-pressed="true">Overlay: ON</button>
                 <button id="btn-mirror" class="chip" type="button" aria-pressed="true">Mirror: ON</button>
                 <button id="btn-switch-cam" class="chip" type="button">Ganti Kamera</button>
               </div>
@@ -117,46 +187,8 @@
           </div>
         </section>
 
-        <!-- Panel kanan -->
+        <!-- Hasil -->
         <aside class="panel">
-          <section class="card panel-card">
-            <div class="section-head">
-              <h2>Pilih Frame</h2>
-              <div class="btn-row">
-                <button id="btn-open-templates" class="btn tiny secondary" type="button">✨ Template</button>
-                <button id="btn-open-editor" class="btn tiny secondary" type="button">+ Frame Custom</button>
-              </div>
-            </div>
-            <div id="frame-picker" class="frame-picker" role="listbox" aria-label="Pilihan frame"></div>
-            <label class="switch-row">
-              <input type="checkbox" id="toggle-date" checked>
-              <span>Stempel tanggal otomatis</span>
-            </label>
-            <div class="caption-row">
-              <label class="field-label" for="input-caption">Caption di bawah strip (opsional)</label>
-              <input id="input-caption" class="input input-sm" type="text" maxlength="48" placeholder="mis. Rani & Bima 💕" autocomplete="off">
-            </div>
-            <div class="opt-grid">
-              <label class="opt-item"><span>Hitung mundur</span>
-                <select id="sel-countdown" class="input select-input" aria-label="Durasi hitung mundur">
-                  <option value="3">3 detik</option>
-                  <option value="5">5 detik</option>
-                  <option value="7">7 detik</option>
-                </select>
-              </label>
-              <label class="opt-item"><span>Foto per pose</span>
-                <select id="sel-burst" class="input select-input" aria-label="Jumlah foto per pose">
-                  <option value="1">1 foto</option>
-                  <option value="3">3 foto (pilih terbaik)</option>
-                </select>
-              </label>
-              <label class="opt-check"><input type="checkbox" id="toggle-ideas" checked><span>Ide pose acak</span></label>
-              <label class="opt-check"><input type="checkbox" id="toggle-sfx" checked><span>Suara hitungan &amp; shutter</span></label>
-              <label class="opt-check solo-only hidden"><input type="checkbox" id="toggle-solo-both"><span>Isi kolom B juga (solo)</span></label>
-            </div>
-            <p id="frame-status" class="hint frame-status"></p>
-          </section>
-
           <section class="card panel-card">
             <div class="section-head">
               <h2>Hasil Strip</h2>
@@ -174,302 +206,14 @@
                 <button id="btn-retake" class="btn tiny secondary" type="button" disabled>↻ Ulangi pose terpilih</button>
                 <span id="retake-hint" class="hint small">Klik kotak di preview strip buat pilih pose yang mau diulang.</span>
               </div>
-              <p id="gallery-note" class="hint small hidden">Strip tersimpan otomatis di perangkat ini — lihat &amp; unduh lagi kapan saja di bawah.</p>
-              <button id="btn-gallery" class="btn ghost full" type="button">🖼️ Galeri strip-ku</button>
             </div>
-          </section>
-
-          <section id="gallery-card" class="card panel-card hidden">
-            <div class="section-head">
-              <h2>🖼️ Galeri Strip</h2>
-              <button id="btn-close-gallery" class="btn tiny ghost" type="button">Tutup</button>
-            </div>
-            <p class="hint">Strip yang tersimpan di perangkat ini (maks. 12 terakhir). Klik thumbnail buat lihat &amp; unduh.</p>
-            <div id="gallery-grid" class="gallery-grid"></div>
           </section>
         </aside>
       </div>
     </div>
   </section>
 
-  <!-- ============================ MODAL EDITOR FRAME ============================ -->
-  <div id="modal-editor" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="editor-title">
-    <div class="modal-card editor-card">
-      <header class="modal-head">
-        <div>
-          <h2 id="editor-title">Frame Custom</h2>
-          <p class="hint">Bikin frame sesuka hati: pilih dari <strong>66 template siap pakai</strong> (tinggal pakai!), atau upload gambar sendiri, atur kotak foto (tambah/hapus/bentuk/bingkai/filter), tambah stiker &amp; teks, caption, tanggal. Bisa langsung dikirim ke pasangan.</p>
-        </div>
-        <button id="btn-close-editor" class="icon-btn" type="button" aria-label="Tutup editor">×</button>
-      </header>
-
-      <div class="editor-grid">
-        <div class="editor-canvas-wrap">
-          <canvas id="editor-canvas" width="648" height="1620" aria-label="Editor posisi slot frame"></canvas>
-          <div class="grid-toolbar">
-            <button id="btn-editor-grid" class="chip" type="button" aria-pressed="true" title="Tampilkan/sembunyikan grid (G)">Grid: ON</button>
-            <select id="editor-grid-size" class="input select-input mini" aria-label="Ukuran grid">
-              <option value="25">25 px</option>
-              <option value="50" selected>50 px</option>
-              <option value="100">100 px</option>
-            </select>
-            <label class="opt-check"><input type="checkbox" id="editor-snap" checked><span>Magnet</span></label>
-            <label class="opt-check"><input type="checkbox" id="editor-center" checked><span>Tengah</span></label>
-          </div>
-          <p id="editor-slot-info" class="hint center">8 kotak foto · 4 pose (A: 4 · B: 4) · 0 hiasan</p>
-          <p id="editor-hint" class="hint center">Klik kotak/stiker buat pilih · tarik buat mindahin (otomatis nempel ke grid/tengah) · tarik sudut kanan-bawah buat resize (Shift = kunci rasio, Alt = bebas) · pegangan bundar di atas stiker buat muter · Delete buat buang · G = grid · Ctrl+Z undo · panah buat geser tipis</p>
-        </div>
-
-        <div class="editor-side">
-          <div class="editor-block">
-            <div class="section-head">
-              <h3>✨ Template siap pakai <span id="template-count" class="tpl-count"></span></h3>
-              <button id="btn-template-random" class="btn tiny secondary" type="button" title="Pilih template acak">🎲 Acak</button>
-            </div>
-            <div id="editor-tpl-gallery" class="tpl-gallery"></div>
-            <p class="hint">Klik template buat langsung dipasang (latar, kotak, hiasan, caption, tanggal) — masih bisa diedit &amp; diganti gambar upload.</p>
-          </div>
-
-          <div class="editor-block">
-            <div class="section-head">
-              <h3>1 · Latar frame</h3>
-              <button id="btn-editor-undo" class="btn tiny ghost" type="button" disabled title="Undo (Ctrl+Z)">↶ Undo</button>
-            </div>
-            <div class="btn-row">
-              <button id="btn-upload-bg" class="btn secondary" type="button">Upload gambar</button>
-              <button id="btn-editor-remove-bg" class="btn tiny ghost" type="button" disabled>Pakai latar bawaan</button>
-            </div>
-            <p id="editor-file-info" class="hint">Belum ada gambar — upload, atau pakai latar bawaan di panel kanan.</p>
-            <p id="bg-source-note" class="hint"></p>
-            <div class="bg-editor">
-              <div class="bg-palettes" id="bg-palette" role="group" aria-label="Palet latar bawaan"></div>
-              <div class="bg-pattern-row">
-                <label class="field-label" for="bg-pattern">Pola latar</label>
-                <select id="bg-pattern" class="input select-input"></select>
-              </div>
-            </div>
-            <button id="btn-editor-template" class="btn tiny ghost full" type="button">⬇ Unduh template PNG (1080×2700, sesuai kotak)</button>
-          </div>
-
-          <div class="editor-block">
-            <div class="section-head">
-              <h3>2 · Kotak foto</h3>
-              <button id="btn-editor-redo" class="btn tiny ghost" type="button" disabled title="Redo (Ctrl+Shift+Z)">Redo ↷</button>
-            </div>
-            <div class="field-row">
-              <label class="field-label" for="editor-layout">Layout cepat</label>
-              <select id="editor-layout" class="input select-input" aria-label="Layout cepat jumlah pose">
-                <option value="">— pilih jumlah pose —</option>
-                <option value="1">1 pose · 2 kotak (A1, B1)</option>
-                <option value="2">2 pose · 4 kotak</option>
-                <option value="3">3 pose · 6 kotak</option>
-                <option value="4">4 pose · 8 kotak (default)</option>
-                <option value="5">5 pose · 10 kotak</option>
-                <option value="6">6 pose · 12 kotak</option>
-                <option value="7">7 pose · 14 kotak</option>
-                <option value="8">8 pose · 16 kotak</option>
-              </select>
-            </div>
-            <div class="btn-row">
-              <button id="btn-editor-add-slot" class="btn tiny ghost" type="button">＋ Tambah kotak</button>
-              <button id="btn-editor-dup-slot" class="btn tiny ghost" type="button" disabled>⧉ Duplikat</button>
-              <button id="btn-editor-del-slot" class="btn tiny danger" type="button" disabled>Hapus kotak terpilih</button>
-              <button id="btn-editor-arrange" class="btn tiny secondary" type="button" title="Rapikan semua kotak: sejajar &amp; di tengah">🧹 Rapikan otomatis</button>
-            </div>
-            <p id="slot-style-note" class="hint">Pilih satu kotak di kanvas buat atur gaya kotaknya.</p>
-            <div id="slot-pos-controls" class="style-grid is-disabled">
-              <div class="style-field">
-                <label class="field-label" for="slot-pos-x">Posisi X (px)</label>
-                <input id="slot-pos-x" class="input mini-input" type="number" min="0" max="1080" step="1">
-              </div>
-              <div class="style-field">
-                <label class="field-label" for="slot-pos-y">Posisi Y (px)</label>
-                <input id="slot-pos-y" class="input mini-input" type="number" min="0" max="2700" step="1">
-              </div>
-              <div class="style-field">
-                <label class="field-label" for="slot-pos-w">Lebar (px)</label>
-                <input id="slot-pos-w" class="input mini-input" type="number" min="40" max="1080" step="1">
-              </div>
-              <div class="style-field">
-                <label class="field-label" for="slot-pos-h">Tinggi (px)</label>
-                <input id="slot-pos-h" class="input mini-input" type="number" min="60" max="2700" step="1">
-              </div>
-              <div class="btn-row style-field-wide">
-                <button id="btn-slot-center-h" class="btn tiny ghost" type="button" disabled>↔ Tengah kanan-kiri</button>
-                <button id="btn-slot-center-v" class="btn tiny ghost" type="button" disabled>↕ Tengah atas-bawah</button>
-                <button id="btn-slot-match" class="btn tiny ghost" type="button" disabled>⇄ Samakan pasangan (A↔B)</button>
-              </div>
-            </div>
-            <div id="slot-style-controls" class="style-grid is-disabled">
-              <div class="style-field">
-                <label class="field-label" for="slot-shape">Bentuk</label>
-                <select id="slot-shape" class="input select-input"></select>
-              </div>
-              <div class="style-field">
-                <label class="field-label" for="slot-fit">Penyesuaian foto</label>
-                <select id="slot-fit" class="input select-input"></select>
-              </div>
-              <div class="style-field">
-                <label class="field-label" for="slot-crop">Posisi crop</label>
-                <select id="slot-crop" class="input select-input"></select>
-              </div>
-              <div class="style-field">
-                <label class="field-label" for="slot-filter">Filter foto</label>
-                <select id="slot-filter" class="input select-input"></select>
-              </div>
-              <div class="style-field">
-                <label class="field-label" for="slot-border-color">Warna bingkai</label>
-                <input id="slot-border-color" class="input color-input" type="color" value="#ffffff" aria-label="Warna bingkai">
-              </div>
-              <div class="style-field">
-                <label class="field-label" for="slot-border-width">Tebal bingkai: <span id="slot-border-width-val">0 px</span></label>
-                <input id="slot-border-width" type="range" min="0" max="40" step="1" value="0" class="range-input">
-              </div>
-              <label class="check-row"><input id="slot-shadow" type="checkbox"><span>Bayangan kotak</span></label>
-            </div>
-            <div class="field-row">
-              <label class="field-label" for="slot-radius">Sudut kotak membulat (semua kotak): <span id="slot-radius-val">22 px</span></label>
-              <input id="slot-radius" type="range" min="0" max="90" step="1" value="22" class="range-input">
-            </div>
-            <div class="style-grid">
-              <div class="style-field">
-                <label class="field-label" for="date-font">Font tanggal</label>
-                <select id="date-font" class="input select-input"></select>
-              </div>
-              <div class="style-field">
-                <label class="field-label" for="date-color">Warna tanggal</label>
-                <input id="date-color" class="input color-input" type="color" value="#6b5560" aria-label="Warna tanggal">
-              </div>
-              <div class="style-field style-field-wide">
-                <label class="field-label" for="date-size">Ukuran tanggal: <span id="date-size-val">34 px</span></label>
-                <input id="date-size" type="range" min="16" max="90" step="1" value="34" class="range-input">
-              </div>
-              <div class="style-field style-field-wide">
-                <label class="field-label" for="caption-text">Caption di bawah strip (opsional)</label>
-                <input id="caption-text" class="input" type="text" maxlength="60" placeholder="mis. Rani &amp; Bima · 2 tahun 💕" autocomplete="off">
-              </div>
-              <div class="style-field">
-                <label class="field-label" for="caption-font">Font caption</label>
-                <select id="caption-font" class="input select-input"></select>
-              </div>
-              <div class="style-field">
-                <label class="field-label" for="caption-color">Warna caption</label>
-                <input id="caption-color" class="input color-input" type="color" value="#8a5a6e" aria-label="Warna caption">
-              </div>
-              <div class="style-field style-field-wide">
-                <label class="field-label" for="caption-size">Ukuran caption: <span id="caption-size-val">30 px</span></label>
-                <input id="caption-size" type="range" min="14" max="70" step="1" value="30" class="range-input">
-              </div>
-            </div>
-            <div class="btn-row">
-              <button id="btn-editor-reset" class="btn tiny ghost" type="button">Reset posisi slot</button>
-              <button id="btn-editor-new" class="btn tiny ghost" type="button">Frame baru</button>
-            </div>
-          </div>
-
-          <div class="editor-block">
-            <div class="section-head">
-              <h3>3 · Stiker &amp; teks</h3>
-            </div>
-            <div class="btn-row">
-              <button id="btn-decor-add-text" class="btn tiny secondary" type="button">＋ Tambah teks</button>
-              <button id="btn-editor-dup-decor" class="btn tiny ghost" type="button">⧉ Duplikat hiasan</button>
-              <button id="btn-editor-del-decor" class="btn tiny danger" type="button" disabled>Hapus hiasan</button>
-            </div>
-            <div id="decor-stickers" class="decor-stickers" role="group" aria-label="Pilih stiker"></div>
-            <p id="decor-note" class="hint">Pilih stiker/teks di kanvas atau tambah baru.</p>
-            <div id="decor-controls" class="style-grid is-disabled">
-              <div class="style-field style-field-wide">
-                <label class="field-label" for="decor-text">Teks / emoji</label>
-                <input id="decor-text" class="input" type="text" maxlength="60" placeholder="mis. Anniv ke-2 💕" autocomplete="off">
-              </div>
-              <div class="style-field">
-                <label class="field-label" for="decor-font">Font</label>
-                <select id="decor-font" class="input select-input"></select>
-              </div>
-              <div class="style-field">
-                <label class="field-label" for="decor-color">Warna teks</label>
-                <input id="decor-color" class="input color-input" type="color" value="#ff4f86" aria-label="Warna teks">
-              </div>
-              <div class="style-field">
-                <label class="field-label" for="decor-size">Ukuran: <span id="decor-size-val">96 px</span></label>
-                <input id="decor-size" type="range" min="16" max="420" step="2" value="96" class="range-input">
-              </div>
-              <div class="style-field">
-                <label class="field-label" for="decor-rot">Putar: <span id="decor-rot-val">0°</span></label>
-                <input id="decor-rot" type="range" min="-180" max="180" step="1" value="0" class="range-input">
-              </div>
-            </div>
-          </div>
-
-          <div class="editor-block">
-            <label class="field-label" for="editor-name">Nama frame</label>
-            <input id="editor-name" class="input" type="text" maxlength="30" placeholder="mis. Anniv Kita">
-            <button id="btn-editor-save" class="btn primary full" type="button">4 · Simpan &amp; Pakai</button>
-          </div>
-
-          <div class="editor-block">
-            <div class="section-head">
-              <h3>Frame tersimpan</h3>
-              <button id="btn-editor-import" class="btn tiny ghost" type="button">Impor .pbframe</button>
-            </div>
-            <div id="saved-frames" class="saved-frames"></div>
-          </div>
-
-          <p class="hint">Sisi A (kiri) = pembuat room · sisi B (kanan) = pasangan. Jumlah kotak menentukan jumlah pose sesi (mis. A1–B2 = 2 pose · maks 8 pose per sisi). Frame tersimpan cuma di browser ini — ekspor <strong>.pbframe</strong> buat pindah perangkat atau kirim manual ke pasangan.</p>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ============================ MODAL TEMPLATE ============================ -->
-  <div id="modal-templates" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="templates-title">
-    <div class="modal-card templates-card">
-      <header class="modal-head">
-        <div>
-          <h2 id="templates-title">✨ Template siap pakai <span id="room-template-count" class="tpl-count"></span></h2>
-          <p class="hint">Klik satu template buat langsung jadi frame aktif — tersimpan otomatis dan (di mode room) terkirim ke pasangan. Mau diubah? Buka <strong>+ Frame Custom</strong> nanti.</p>
-        </div>
-        <button id="btn-close-templates" class="icon-btn" type="button" aria-label="Tutup template">×</button>
-      </header>
-      <div class="section-head">
-        <span></span>
-        <button id="btn-room-template-random" class="btn tiny secondary" type="button" title="Pilih template acak">🎲 Acak</button>
-      </div>
-      <div id="room-tpl-gallery" class="tpl-gallery"></div>
-    </div>
-  </div>
-
-  <!-- ============================ MODAL GALERI STRIP ============================ -->
-  <div id="modal-gallery" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="gallery-title">
-    <div class="modal-card gallery-modal-card">
-      <header class="modal-head">
-        <div>
-          <h2 id="gallery-title">🖼️ Galeri Strip</h2>
-          <p class="hint">Tersimpan langsung di browser ini. Klik thumbnail buat lihat besar, lalu unduh, bagikan, atau hapus.</p>
-        </div>
-        <button id="btn-close-gallery-modal" class="icon-btn" type="button" aria-label="Tutup galeri">×</button>
-      </header>
-      <div id="gallery-view">
-        <div id="gallery-grid-modal" class="gallery-grid-modal"></div>
-      </div>
-      <div id="gallery-detail" class="hidden">
-        <div class="gallery-detail-img"><img id="gallery-detail-img" alt="Strip yang dipilih"></div>
-        <p id="gallery-detail-meta" class="hint center"></p>
-        <div class="btn-row gallery-detail-btns">
-          <button id="btn-gallery-download" class="btn primary" type="button">⬇ Unduh PNG</button>
-          <button id="btn-gallery-share" class="btn secondary" type="button">📤 Bagikan / Simpan</button>
-          <button id="btn-gallery-back" class="btn ghost" type="button">← Kembali</button>
-          <button id="btn-gallery-delete" class="btn danger" type="button">Hapus</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-
-  <input type="file" id="file-frame-bg" accept="image/png,image/jpeg,image/webp" hidden>
-  <input type="file" id="file-frame-import" accept=".pbframe,application/json" hidden>
 
   <script src="vendor/supabase.js"></script>
   <script src="js/config.js"></script>
@@ -480,7 +224,6 @@
   <script src="js/camera.js"></script>
   <script src="js/room.js"></script>
   <script src="js/template-gallery.js"></script>
-  <script src="js/frame-editor.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>

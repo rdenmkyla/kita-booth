@@ -80,7 +80,8 @@
     { id: 'nature', label: '🌿 Alam & Segar' },
     { id: 'dark', label: '🌙 Elegan Gelap' },
     { id: 'minimal', label: '🤍 Minimal & Polos' },
-    { id: 'season', label: '🎉 Musiman & Hari Besar' }
+    { id: 'season', label: '🎉 Musiman & Hari Besar' },
+    { id: 'couple', label: '💑 Pasangan' }
   ];
   const DECOR_FONTS = [
     { id: 'pacifico', label: 'Pacifico (script)', css: '400 {size}px Pacifico, cursive' },
@@ -133,6 +134,40 @@
       h = Math.imul(h, 16777619);
     }
     return POSE_IDEAS[(h >>> 0) % POSE_IDEAS.length];
+  }
+
+  // Varian jumlah pose buat template & frame bawaan: dipakai picker "berapa foto" di halaman Pilih Frame.
+  // Range resmi 1..6 pose (aman buat strip 1080x2700 & sesi berdua).
+  const POSE_OPTIONS = [1, 2, 3, 4, 5, 6];
+
+  function buildFrameWithPoses(frame, poses) {
+    // Bangun ulang frame dengan jumlah pose baru, mempertahankan gaya kotak & dekor asli.
+    const n = Math.max(1, Math.min(6, parseInt(poses, 10) || 4));
+    const styleKeys = ['shape', 'fit', 'filter', 'crop', 'borderWidth', 'borderColor', 'shadow'];
+    const styleOf = (who, pose) => {
+      const old = (frame.slots || []).find((s) => s.who === who && pose < frame.slots.length && s.pose === pose) ||
+        (frame.slots || []).find((s) => s.who === who);
+      const out = { shape: 'round', fit: 'cover', filter: 'none', crop: 'center', borderWidth: 0, borderColor: '#ffffff', shadow: false };
+      if (old) for (const k of styleKeys) if (old[k] !== undefined) out[k] = old[k];
+      return out;
+    };
+    const slots = layoutPreset(n, frame.layoutOpts || frame._layoutOpts || {}).map((s) => Object.assign(styleOf(s.who, s.pose), s));
+    if (frame.kind === 'builtin') {
+      // frame bawaan: pertahankan gambar latar & gaya tanggal aslinya, cuma ganti kotak
+      return Object.assign({}, frame, { slots });
+    }
+    return normalizeCustomFrame(Object.assign({}, frame, {
+      id: frame.id,
+      name: frame.name,
+      radius: frame.radius ?? 22,
+      slots,
+      bgStyle: frame.bgStyle,
+      decor: frame.decor,
+      date: frame.date,
+      caption: frame.caption,
+      bgBlob: frame.bgBlob || null,
+      mime: frame.mime || ''
+    }));
   }
 
   // Bikin 3 hiasan standar: satu stiker tengah di atas + sepasang stiker di kiri-kanan.
@@ -669,6 +704,176 @@
       date: { font: 'quicksand', size: 30, color: '#3d6aa0' },
       caption: { text: 'winter with you ⛄', font: 'quicksand', size: 30, color: '#3d6aa0' },
       decor: trio('⛄', '❄️', { cs: 60, ss: 42, rot: 10 })
+    }),
+
+    /* ---------- 💑 Pasangan (couple) ---------- */
+    tpl('couple-heart', 'Couple Heart', 'couple', 4, {
+      bgStyle: { palette: 'rose', pattern: 'hearts' }, radius: 30,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'pink' },
+      date: { font: 'pacifico', size: 32, color: '#b3244c' },
+      caption: { text: 'you & me 💕', font: 'pacifico', size: 32, color: '#b3244c' },
+      decor: trio('💑', '💗', { cs: 62, ss: 42, rot: 12 })
+    }),
+    tpl('couple-kiss', 'Couple Kiss', 'couple', 4, {
+      bgStyle: { palette: 'blush', pattern: 'dots' }, radius: 30,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'warm' },
+      date: { font: 'pacifico', size: 30, color: '#d2547d' },
+      caption: { text: 'mwah! 💋', font: 'pacifico', size: 32, color: '#d2547d' },
+      decor: trio('💋', '❤️', { cs: 60, ss: 42, rot: 12 })
+    }),
+    tpl('couple-hug', 'Couple Hug', 'couple', 4, {
+      bgStyle: { palette: 'peach', pattern: 'gingham' }, radius: 32,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#fffaf5', shadow: true, filter: 'warm' },
+      date: { font: 'quicksand', size: 30, color: '#b0562f' },
+      caption: { text: 'warm hug 🫂', font: 'quicksand', size: 30, color: '#b0562f' },
+      decor: trio('🫂', '🧸', { cs: 60, ss: 42, rot: 10 })
+    }),
+    tpl('couple-holding', 'Holding Hands', 'couple', 4, {
+      bgStyle: { palette: 'cream', pattern: 'grid' }, radius: 24,
+      slot: { shape: 'round', borderWidth: 8, borderColor: '#ffffff', shadow: true, filter: 'fade' },
+      date: { font: 'playfair', size: 30, color: '#6b4f38' },
+      caption: { text: 'hand in hand 🤝', font: 'playfair', size: 30, color: '#6b4f38' },
+      decor: trio('🤝', '💍', { cs: 56, ss: 40, rot: 10 })
+    }),
+    tpl('couple-movie', 'Movie Date', 'couple', 4, {
+      bgStyle: { palette: 'lavender', pattern: 'stars' }, radius: 26,
+      slot: { shape: 'round', borderWidth: 8, borderColor: '#ffffff', shadow: true, filter: 'cool' },
+      date: { font: 'quicksand', size: 30, color: '#4b3a9a' },
+      caption: { text: 'movie night 🍿', font: 'quicksand', size: 30, color: '#4b3a9a' },
+      decor: trio('🍿', '🎬', { cs: 58, ss: 42, rot: 12 })
+    }),
+    tpl('couple-picnic', 'Picnic Date', 'couple', 4, {
+      bgStyle: { palette: 'mint', pattern: 'gingham' }, radius: 30,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'vivid' },
+      date: { font: 'quicksand', size: 30, color: '#237a5e' },
+      caption: { text: 'picnic date 🧺', font: 'quicksand', size: 30, color: '#237a5e' },
+      decor: trio('🧺', '🍓', { cs: 58, ss: 42, rot: 10 })
+    }),
+    tpl('couple-coffee', 'Coffee Date', 'couple', 4, {
+      bgStyle: { palette: 'cocoa', pattern: 'dots' }, radius: 28,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#fffaf3', shadow: true, filter: 'warm' },
+      date: { font: 'playfair', size: 30, color: '#6b4f38' },
+      caption: { text: 'coffee with you ☕', font: 'playfair', size: 30, color: '#6b4f38' },
+      decor: trio('☕', '🍩', { cs: 56, ss: 40, rot: 10 })
+    }),
+    tpl('couple-travel', 'Travel Together', 'couple', 4, {
+      bgStyle: { palette: 'sky', pattern: 'waves' }, radius: 28,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'vivid' },
+      date: { font: 'quicksand', size: 30, color: '#256b9c' },
+      caption: { text: 'adventures together ✈️', font: 'quicksand', size: 28, color: '#256b9c' },
+      decor: trio('✈️', '🧳', { cs: 56, ss: 42, rot: 12 })
+    }),
+    tpl('couple-ring', 'Promise Ring', 'couple', 4, {
+      bgStyle: { palette: 'peach', pattern: 'hearts' }, radius: 26,
+      slot: { shape: 'round', borderWidth: 8, borderColor: '#ffd9e6', shadow: true, filter: 'pink' },
+      date: { font: 'playfair', size: 32, color: '#b0562f' },
+      caption: { text: 'promise ring 💍', font: 'playfair', size: 30, color: '#b0562f' },
+      decor: trio('💍', '💘', { cs: 56, ss: 40, rot: 10 })
+    }),
+    tpl('couple-disney', 'Fairytale Love', 'couple', 4, {
+      bgStyle: { palette: 'candy', pattern: 'confetti' }, radius: 34,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'pink' },
+      date: { font: 'pacifico', size: 30, color: '#c048a8' },
+      caption: { text: 'fairytale love 👑', font: 'pacifico', size: 30, color: '#c048a8' },
+      decor: trio('👑', '✨', { cs: 58, ss: 42, rot: 10 })
+    }),
+    tpl('couple-camp', 'Camping Couple', 'couple', 4, {
+      bgStyle: { palette: 'forest', pattern: 'none' }, radius: 26,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#fffdf5', shadow: true, filter: 'warm' },
+      date: { font: 'quicksand', size: 30, color: '#33684a' },
+      caption: { text: 'under the stars 🏕️', font: 'quicksand', size: 28, color: '#33684a' },
+      decor: trio('⛺', '🔥', { cs: 57, ss: 42, rot: 8 })
+    }),
+    tpl('couple-birthday', 'Birthday Couple', 'couple', 4, {
+      bgStyle: { palette: 'candy', pattern: 'confetti' }, radius: 32,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'vivid' },
+      date: { font: 'pacifico', size: 30, color: '#c048a8' },
+      caption: { text: 'birthday twins 🎂', font: 'pacifico', size: 30, color: '#c048a8' },
+      decor: trio('🎂', '🎉', { cs: 58, ss: 42, rot: 12 })
+    }),
+    tpl('couple-sunset', 'Sunset Couple', 'couple', 4, {
+      bgStyle: { palette: 'butter', pattern: 'stripes' }, radius: 28,
+      slot: { shape: 'round', borderWidth: 8, borderColor: '#ffffff', shadow: true, filter: 'warm' },
+      date: { font: 'pacifico', size: 30, color: '#c2542f' },
+      caption: { text: 'sunset with you 🌇', font: 'pacifico', size: 30, color: '#c2542f' },
+      decor: trio('🌇', '❤️', { cs: 58, ss: 40, rot: 10 })
+    }),
+    tpl('couple-matching', 'Matching Outfit', 'couple', 4, {
+      bgStyle: { palette: 'mint', pattern: 'checker' }, radius: 26,
+      slot: { shape: 'round', borderWidth: 8, borderColor: '#ffffff', shadow: true, filter: 'vivid' },
+      date: { font: 'quicksand', size: 30, color: '#237a5e' },
+      caption: { text: 'twinning 👕👖', font: 'quicksand', size: 30, color: '#237a5e' },
+      decor: trio('👕', '👖', { cs: 56, ss: 42, rot: 10 })
+    }),
+    tpl('couple-gaming', 'Gaming Couple', 'couple', 4, {
+      bgStyle: { palette: 'neon', pattern: 'grid' }, radius: 24,
+      slot: { shape: 'round', borderWidth: 8, borderColor: '#66f2ff', shadow: true, filter: 'cool' },
+      date: { font: 'mono', size: 26, color: '#66f2ff' },
+      caption: { text: 'player 2 🎮', font: 'mono', size: 28, color: '#66f2ff' },
+      decor: trio('🎮', '👾', { cs: 58, ss: 42, rot: 10 })
+    }),
+    tpl('couple-music', 'Music Lovers', 'couple', 4, {
+      bgStyle: { palette: 'grape', pattern: 'waves' }, radius: 28,
+      slot: { shape: 'round', borderWidth: 8, borderColor: '#f2e9ff', shadow: true, filter: 'vintage' },
+      date: { font: 'pacifico', size: 30, color: '#4b2d8f' },
+      caption: { text: 'our playlist 🎧', font: 'pacifico', size: 30, color: '#4b2d8f' },
+      decor: trio('🎧', '🎵', { cs: 58, ss: 42, rot: 12 })
+    }),
+    tpl('couple-spa', 'Spa Day', 'couple', 4, {
+      bgStyle: { palette: 'sakura', pattern: 'dots' }, radius: 32,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'fade' },
+      date: { font: 'quicksand', size: 30, color: '#b8456c' },
+      caption: { text: 'spa day 🧖', font: 'quicksand', size: 30, color: '#b8456c' },
+      decor: trio('🧖', '🫧', { cs: 56, ss: 42, rot: 8 })
+    }),
+    tpl('couple-beach', 'Beach Date', 'couple', 4, {
+      bgStyle: { palette: 'ocean', pattern: 'waves' }, radius: 28,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'vivid' },
+      date: { font: 'quicksand', size: 30, color: '#256b9c' },
+      caption: { text: 'salt in the air 🌊', font: 'quicksand', size: 28, color: '#256b9c' },
+      decor: trio('🏖️', '🌴', { cs: 56, ss: 42, rot: 10 })
+    }),
+    tpl('couple-winter', 'Winter Love', 'couple', 4, {
+      bgStyle: { palette: 'sky', pattern: 'dots' }, radius: 32,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'cool' },
+      date: { font: 'quicksand', size: 30, color: '#3d6aa0' },
+      caption: { text: 'cold but cozy ⛄', font: 'quicksand', size: 30, color: '#3d6aa0' },
+      decor: trio('⛄', '🧣', { cs: 58, ss: 42, rot: 10 })
+    }),
+    tpl('couple-rain', 'Rainy Romance', 'couple', 4, {
+      bgStyle: { palette: 'lavender', pattern: 'waves' }, radius: 28,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'fade' },
+      date: { font: 'playfair', size: 30, color: '#5b4bb5' },
+      caption: { text: 'rainy day romance ☔', font: 'playfair', size: 28, color: '#5b4bb5' },
+      decor: trio('☂️', '💜', { cs: 58, ss: 40, rot: 10 })
+    }),
+    tpl('couple-garden', 'Garden Date', 'couple', 4, {
+      bgStyle: { palette: 'mint', pattern: 'hearts' }, radius: 32,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'vivid' },
+      date: { font: 'quicksand', size: 30, color: '#2c8466' },
+      caption: { text: 'blooming love 🌺', font: 'quicksand', size: 30, color: '#2c8466' },
+      decor: trio('🌺', '🦋', { cs: 58, ss: 42, rot: 12 })
+    }),
+    tpl('couple-asian', 'K-Drama Couple', 'couple', 4, {
+      bgStyle: { palette: 'sakura', pattern: 'stars' }, radius: 28,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'pink' },
+      date: { font: 'playfair', size: 30, color: '#b8456c' },
+      caption: { text: 'k-drama moment 🎬', font: 'playfair', size: 30, color: '#b8456c' },
+      decor: trio('🎬', '💕', { cs: 58, ss: 42, rot: 12 })
+    }),
+    tpl('couple-promise', 'Forever Promise', 'couple', 4, {
+      bgStyle: { palette: 'mono', pattern: 'stars' }, radius: 18,
+      slot: { shape: 'rect', borderWidth: 8, borderColor: '#ffe9b0', shadow: true, filter: 'vintage' },
+      date: { font: 'playfair-bold', size: 32, color: '#ffe9b0' },
+      caption: { text: 'forever starts now ♾️', font: 'playfair', size: 30, color: '#ffe9b0' },
+      decor: trio('♾️', '💍', { cs: 56, ss: 42, rot: 10 })
+    }),
+    tpl('couple-silly', 'Silly Couple', 'couple', 4, {
+      bgStyle: { palette: 'candy', pattern: 'checker' }, radius: 34,
+      slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'vivid' },
+      date: { font: 'bungee', size: 26, color: '#e0468e' },
+      caption: { text: 'SO SILLY 🤪', font: 'bungee', size: 28, color: '#e0468e' },
+      decor: trio('🤪', '🎭', { cs: 60, ss: 42, rot: 12 })
     })
   ];
 
@@ -1439,8 +1644,12 @@
   }
 
   // Susun data template jadi frame custom (latar bawaan + kotak bergaya + hiasan + caption).
-  function buildTemplateFrame(tpl) {
-    const n = Math.max(1, Math.min(MAX_POSES, parseInt(tpl.poses, 10) || 4));
+  // opts.poses: paksa jumlah pose (1..6) — inilah satu-satunya "custom" frame di UI baru.
+  function buildTemplateFrame(tpl, opts = {}) {
+    const forced = opts.poses != null ? parseInt(opts.poses, 10) : null;
+    const n = Number.isInteger(forced) && forced >= 1 && forced <= 6
+      ? forced
+      : Math.max(1, Math.min(MAX_POSES, parseInt(tpl.poses, 10) || 4));
     const base = tpl.slot || {};
     const slots = layoutPreset(n, tpl.layoutOpts || {}).map((s) => Object.assign({
       shape: 'round', fit: 'cover', filter: 'none', crop: 'center', borderWidth: 0, borderColor: '#ffffff', shadow: false
@@ -1479,6 +1688,8 @@
     dateStyleFrom,
     poseIdea,
     buildTemplateFrame,
+    buildFrameWithPoses,
+    POSE_OPTIONS,
     fontCss,
     MAX_POSES,
     MAX_SLOTS,

@@ -1,6 +1,7 @@
 /*
- * kita·booth — alur utama:
- * lobby -> room/solo -> pilih frame -> pose (countdown sinkron, jumlah ikut frame) -> strip -> unduh PNG
+ * kita·booth — alur utama (ramping):
+ * lobby -> pilih frame (preview hasil + saat foto, jumlah pose 1..6) -> sesi foto
+ * (overlay tengah, countdown 5 detik, retake 1 pose) -> strip -> unduh/bagikan PNG.
  */
 (function () {
   'use strict';
@@ -10,10 +11,11 @@
   const $ = (id) => document.getElementById(id);
   const sleep = U.sleep;
   const MAX_POSES = PB.Frames.MAX_POSES || 8;
+  const COUNTDOWN_SEC = 5; // selalu 5 detik buat semua pose & kedua sisi
   const emptyShots = () => ({ a: new Array(MAX_POSES).fill(null), b: new Array(MAX_POSES).fill(null) });
 
   const state = {
-    view: 'lobby',
+    view: 'lobby',        // 'lobby' | 'frame' | 'room'
     mode: null,          // 'solo' | 'room'
     room: null,
     role: null,          // 'host' | 'guest'
@@ -37,19 +39,12 @@
     poseRunning: null,
     sessionPoses: 0,
     shots: emptyShots(),
-    overlayOn: true,
-    countdownSec: 3,
-    burstCount: 1,
-    ideasOn: true,
-    sfxOn: true,
-    captionText: '',
+    poseOption: 0,       // jumlah pose terpilih di halaman Pilih Frame (0 = bawaan frame)
+    pvTab: 'hasil',      // 'hasil' | 'saat'
     retakeSel: null,     // { who, pose } kotak yang dipilih buat diulang
     retakeMode: false,
     retakeId: null,
     shotRev: { a: new Array(MAX_POSES).fill(0), b: new Array(MAX_POSES).fill(0) },
-    burstResolve: null,
-    burstPick: null,
-    burstTimer: null,
     customFrames: [],
     runtimeFrames: new Map(),
     incomingTransfers: new Map(),
@@ -60,13 +55,11 @@
     photoAckWaiters: new Map(),
     renderSeq: 0,
     pickerSeq: 0,
+    previewSeq: 0,
+    frameGallery: null,
     forceLocal: new URLSearchParams(location.search).has('local'),
     soloBoth: false,
-    soloBothStep: 'a',
-    stripSavedFor: null,
-    gallerySessionId: null,
-    galleryOpen: false,
-    galleryDetailId: null
+    soloBothStep: 'a'
   };
 
   /* ============================================================
@@ -118,8 +111,7 @@
   const runningPoseTotal = () => (state.sessionPoses >= 1 && state.sessionPoses <= MAX_POSES ? state.sessionPoses : currentPoseCount());
 
   function currentCaption() {
-    const base = (state.activeFrame && state.activeFrame.caption) || PB.Frames.normalizeCaption(null);
-    return Object.assign({}, base, { text: (state.captionText || '').trim() });
+    return (state.activeFrame && state.activeFrame.caption) || PB.Frames.normalizeCaption(null);
   }
 
   function stripFilename() {
@@ -128,13 +120,8 @@
   }
 
   function syncCaptionFromFrame(frame) {
-    const input = $('input-caption');
-    if (!input) return;
-    const ftxt = frame && frame.caption && frame.caption.text ? frame.caption.text : '';
-    if (!input.value.trim() && ftxt) {
-      input.value = ftxt.slice(0, 48);
-      state.captionText = input.value;
-    }
+    // caption sekarang bawaan frame saja (nggak ada lagi input caption di UI)
+    void frame;
   }
 
   // Overlay panduan di kamera: kotak milik kita buat pose yang lagi jalan (atau pose 1).
@@ -144,10 +131,6 @@
     const pose = state.phase === 'running' && state.poseIndex >= 0 ? state.poseIndex : 0;
     const mine = slots.filter((s) => s.who === side);
     if (mine.length) {
-      if (state.retakeMode && state.retakeSel) {
-        const target = mine.find((s) => s.pose === state.retakeSel.pose);
-        if (target) return target;
-      }
       const exact = mine.find((s) => s.pose === pose);
       if (exact) return exact;
       return mine.reduce((best, s) => (Math.abs(s.pose - pose) < Math.abs(best.pose - pose) ? s : best), mine[0]);
@@ -189,13 +172,9 @@
 
   function updateOverlay() {
     const canvas = $('cam-overlay');
-    const btn = $('btn-overlay');
-    if (btn) {
-      btn.textContent = state.overlayOn ? 'Overlay: ON' : 'Overlay: OFF';
-      btn.setAttribute('aria-pressed', state.overlayOn ? 'true' : 'false');
-    }
     if (!canvas) return;
-    const on = state.overlayOn && state.cameraReady && state.view === 'room' && !!state.activeFrame;
+    // overlay panduan selalu nyala di halaman sesi foto (biar posisi pas di tengah)
+    const on = state.cameraReady && state.view === 'room' && !!state.activeFrame;
     canvas.classList.toggle('hidden', !on);
     if (!on) return;
     try {
@@ -206,22 +185,6 @@
 
   // posisi overlay ikut berubah kalau ukuran jendela berubah
   window.addEventListener('resize', () => { if (state.view === 'room' && state.cameraReady) updateOverlay(); });
-
-  function showIdea(idea, pose) {
-    const el = $('pose-idea');
-    if (!el) return;
-    if (!idea || !state.ideasOn) { el.classList.add('hidden'); return; }
-    el.textContent = `Ide pose ${pose + 1}: ${idea}`;
-    el.classList.remove('hidden');
-    el.style.animation = 'none';
-    void el.offsetWidth;
-    el.style.animation = '';
-  }
-
-  function hideIdea() {
-    const el = $('pose-idea');
-    if (el) el.classList.add('hidden');
-  }
 
   function localModeActive() {
     return !PB.isConfigReady() || state.forceLocal;
@@ -306,18 +269,55 @@
   function showView(name) {
     state.view = name;
     const lobby = $('view-lobby');
+    const frame = $('view-frame');
     const room = $('view-room');
     if (lobby) lobby.classList.toggle('hidden', name !== 'lobby');
+    if (frame) frame.classList.toggle('hidden', name !== 'frame');
     if (room) room.classList.toggle('hidden', name !== 'room');
     document.body.dataset.view = name;
     // animasi masuk halus buat tampilan yang baru dibuka
-    const active = name === 'lobby' ? lobby : room;
+    const active = name === 'lobby' ? lobby : (name === 'frame' ? frame : room);
     if (active) {
       active.classList.remove('enter');
       void active.offsetWidth;
       active.classList.add('enter');
     }
-    if (name === 'room') window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (name !== 'lobby') window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function showFramePage() {
+    showView('frame');
+    mountFrameGallery();
+    renderFramePreview();
+    updateFramePageControls();
+  }
+
+  function showPhotoPage() {
+    showView('room');
+    if (state.cameraReady) { updateOverlay(); updateControls(); }
+  }
+
+  function updateFramePageControls() {
+    const btn = $('btn-to-photo');
+    const waitEl = $('frame-wait');
+    const pvWait = $('pv-wait');
+    const codeWrap = $('frame-room-code-wrap');
+    const codeText = $('frame-room-code-text');
+    if (codeWrap) codeWrap.classList.toggle('hidden', state.mode !== 'room' || !state.room);
+    if (codeText && state.room) codeText.textContent = U.formatCode(state.room.code);
+    const ready = state.mode === 'solo' || (state.mode === 'room' && !!state.partner);
+    if (btn) {
+      btn.disabled = !ready || state.phase === 'running';
+      btn.textContent = ready
+        ? `Lanjut Foto · ${currentPoseCount()} Pose →`
+        : 'Menunggu pasangan…';
+    }
+    if (waitEl) waitEl.classList.toggle('hidden', ready);
+    if (pvWait) pvWait.classList.toggle('hidden', ready);
+    const nameEl = $('stage-frame-name');
+    if (nameEl && state.activeFrame) nameEl.textContent = state.activeFrame.name + ' · ' + currentPoseCount() + ' pose';
+    const soloRow = $('solo-both-row-frame');
+    if (soloRow) soloRow.classList.toggle('hidden', state.mode !== 'solo');
   }
 
   async function createRoom() {
@@ -328,6 +328,7 @@
     try {
       const code = U.newRoomCode();
       const room = await PB.Room.open({ code, name, isHost: true, local });
+      state.local = !!local;
       await enterRoom({ mode: 'room', room, role: 'host', name, local, code });
       if (local) {
         U.toast('Room lokal dibuat! Buka tab kedua di browser yang sama, lalu Gabung pakai kode ini.', 'info', 5200);
@@ -351,6 +352,7 @@
     setBusy('join');
     try {
       const room = await PB.Room.open({ code, name, isHost: false, local });
+      state.local = !!local;
       await enterRoom({ mode: 'room', room, role: 'guest', name, local, code });
       clearInviteParamFromUrl();
       U.toast('Berhasil masuk room! Tunggu pembuat room mulai sesi ya.', 'success', 3200);
@@ -391,8 +393,6 @@
   }
 
   async function enterRoom({ mode, room, role, name, local, code }) {
-    state.gallerySessionId = null;
-    state.stripSavedFor = null;
     state.mode = mode;
     state.room = room || null;
     state.role = role;
@@ -416,8 +416,7 @@
     state.retakeMode = false;
     state.retakeId = null;
     state.soloBothStep = 'a';
-    cancelBurst();
-    hideIdea();
+    state.poseOption = 0;
     state.runtimeFrames.clear();
     state.incomingTransfers.clear();
     state.frameAckWaiters.clear();
@@ -430,7 +429,7 @@
     state.facing = 'user';
     PB.Strip.clearPhotoCache();
 
-    showView('room');
+    showView('frame');
 
     // header
     const codeWrap = $('room-code-wrap');
@@ -443,10 +442,15 @@
     // kalau tadi di lobby kamu sempat simpan & pilih frame custom, pakai itu
     const preferred = state.preferredFrameId ? state.customFrames.find((f) => f.id === state.preferredFrameId) : null;
     state.activeFrame = preferred || defaultFrame();
-    const dateToggle = $('toggle-date');
+    state.poseOption = PB.Frames.poseCount(state.activeFrame) || 4;
+    const dateToggle = $('toggle-date-frame');
     if (dateToggle) dateToggle.checked = state.dateOn;
-    const soloBothRow = document.querySelector('.solo-only');
+    const soloBothRow = $('solo-both-row-frame');
     if (soloBothRow) soloBothRow.classList.toggle('hidden', mode !== 'solo');
+    if (state.mode === 'solo' && soloBothRow) {
+      const tb = $('toggle-solo-both-frame');
+      if (tb) tb.checked = !!state.soloBoth;
+    }
     setFrameStatus('');
 
     // pasang listener room (setelah state siap); abaikan event dari room lama yang sudah ditinggal
@@ -471,8 +475,10 @@
     updateStageHint();
     updateDots();
     updateControls();
-    renderFramePicker();
-    syncCaptionFromFrame(state.activeFrame);
+    mountFrameGallery();
+    renderFramePreview();
+    updateFramePageControls();
+    markSelectedInGallery();
     await renderStripPreview();
 
     // kalau host dan pasangan ternyata sudah masuk duluan
@@ -500,8 +506,7 @@
     state.retakeSel = null;
     state.retakeMode = false;
     state.retakeId = null;
-    cancelBurst();
-    hideIdea();
+    state.poseOption = 0;
     state.phase = 'idle';
     clearTimeout(state.syncTimer);
     state.syncTimer = null;
@@ -524,6 +529,7 @@
 
     state.shots = emptyShots();
     state.poseIndex = -1;
+    state.poseOption = 0;
     state.activeFrame = defaultFrame();
     setFrameStatus('');
     setBusy(false);
@@ -624,26 +630,15 @@
     if (state.phase === 'running') {
       const total = runningPoseTotal();
       const n = state.poseIndex >= 0 && state.poseIndex < total ? state.poseIndex + 1 : '…';
-      const idea = state.poseIndex >= 0 && state.ideasOn ? PB.Frames.poseIdea(state.sessionId, state.poseIndex) : '';
-      txt = idea
-        ? `Pose ${n}/${total} — ${idea} — ikuti hitungan mundur, jangan lupa senyum 😊`
-        : `Pose ${n}/${total} — ikuti hitungan mundur, jangan lupa senyum 😊`;
-    } else if (state.retakeMode) {
-      txt = `Retake pose ${state.retakeSel ? state.retakeSel.pose + 1 : ''}… siap-siap ya!`;
+      txt = `Pose ${n}/${total} — ikuti hitungan mundur, jangan lupa senyum 😊`;
     } else if (state.phase === 'done') {
       txt = hasAnyPhoto()
         ? 'Selesai! Unduh atau bagikan stripnya, ulangi pose tertentu lewat preview, atau mulai sesi baru.'
         : 'Sesi selesai, tapi belum ada foto yang masuk. Coba lagi ya.';
     } else if (state.mode === 'solo') {
-      const soloA = activeSlots().filter((s) => s.who === 'a').length;
-      const soloB = activeSlots().filter((s) => s.who === 'b').length;
       txt = soloBothActive()
         ? 'Mode solo dua kolom: kamu motret kotak A lalu B tiap pose — strip jadi lengkap sendiri!'
-        : soloA && soloB
-          ? 'Mode solo: fotomu masuk kolom A. Aktifkan "Isi kolom B juga" buat strip lengkap sendiri, atau ajak pasangan buat isi kolom B bareng.'
-          : soloA
-            ? 'Mode solo: fotomu masuk kotak-kotak di frame ini. Ajak pasangan buat foto bareng lewat room ya.'
-            : 'Mode solo: frame ini cuma punya kotak sisi B, jadi fotomu masuk ke sana.';
+        : 'Mode solo: posisikan dirimu di kotak panduan, lalu tekan Mulai.';
     } else if (state.role === 'host') {
       txt = state.partner
         ? `Siap! Tekan "Mulai ${currentPoseCount()} Pose" — kamu & ${state.partner.name} bakal hitung mundur bareng.`
@@ -725,7 +720,7 @@
       else if (state.mode === 'room' && !state.partner) retakeHint.textContent = 'Tunggu pasangan online lagi buat ngulang pose.';
       else if (state.mode === 'solo') retakeHint.textContent = soloBothActive()
         ? `Pose ${sel.pose + 1} (${sel.who.toUpperCase()}${sel.pose + 1}) dipilih — tekan tombol buat ulang.`
-        : sel.mine ? `Pose ${sel.pose + 1} dipilih — tekan tombol buat ulang.` : 'Kotak ini bakal difoto ulang di mode solo.';
+        : `Pose ${sel.pose + 1} dipilih — tekan tombol buat ulang.`;
       else retakeHint.textContent = sel.mine
         ? `Pose ${sel.pose + 1} dipilih — tekan tombol buat ulang (kamu yang motret).`
         : `Pose ${sel.pose + 1} dipilih — pasanganmu yang bakal motret ulang, kamu ikut hitung mundur.`;
@@ -735,13 +730,255 @@
     if (switchBtn) switchBtn.disabled = !state.cameraReady;
     const mirrorBtn = $('btn-mirror');
     if (mirrorBtn) mirrorBtn.disabled = !state.cameraReady;
-    const overlayBtn = $('btn-overlay');
-    if (overlayBtn) overlayBtn.disabled = !state.cameraReady;
+    const changeBtn = $('btn-change-frame');
+    if (changeBtn) changeBtn.disabled = running;
+    const stageName = $('stage-frame-name');
+    if (stageName && state.activeFrame) stageName.textContent = state.activeFrame.name + ' · ' + currentPoseCount() + ' pose';
     updateOverlay();
   }
 
   /* ============================================================
-   *  Frame picker & preview strip
+   *  Halaman Pilih Frame: galeri (bawaan + template) & preview
+   * ============================================================ */
+
+  // Foto dummy berwarna buat preview "Hasil Strip" — biar kerasa hasil akhirnya.
+  function previewShots(frame) {
+    const dummyUri = (hue) => {
+      const c = document.createElement('canvas');
+      c.width = 360; c.height = 480;
+      const x = c.getContext('2d');
+      const g = x.createLinearGradient(0, 0, 360, 480);
+      g.addColorStop(0, `hsl(${hue} 82% 72%)`);
+      g.addColorStop(1, `hsl(${(hue + 48) % 360} 82% 58%)`);
+      x.fillStyle = g; x.fillRect(0, 0, 360, 480);
+      x.fillStyle = 'rgba(255,255,255,0.32)';
+      x.beginPath(); x.arc(180, 210, 84, 0, Math.PI * 2); x.fill();
+      x.fillStyle = 'rgba(255,255,255,0.55)';
+      x.beginPath(); x.arc(120, 140, 26, 0, Math.PI * 2); x.fill();
+      x.beginPath(); x.arc(255, 330, 20, 0, Math.PI * 2); x.fill();
+      x.font = '700 92px Quicksand, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.fillStyle = 'rgba(255,255,255,0.92)';
+      x.fillText('📸', 180, 240);
+      return c.toDataURL('image/jpeg', 0.82);
+    };
+    const slots = frame && Array.isArray(frame.slots) ? frame.slots : [];
+    const cache = previewShots._cache || (previewShots._cache = new Map());
+    const out = { a: [], b: [] };
+    for (const s of slots) {
+      const key = s.who + ':' + s.pose;
+      if (!cache.has(key)) cache.set(key, dummyUri((s.pose * 47 + (s.who === 'b' ? 160 : 330)) % 360));
+      if (!out[s.who]) out[s.who] = [];
+      out[s.who][s.pose] = cache.get(key);
+    }
+    return out;
+  }
+
+  function galleryItems() {
+    const builtins = PB.Frames.builtins.map((f) => ({
+      id: f.id, name: f.name, cat: 'builtin', poses: PB.Frames.poseCount(f) || 4,
+      builtin: true, frame: f
+    }));
+    // frame custom lama (dari IndexedDB) tetap bisa dipilih, masuk kategori Bawaan & urutan akhir
+    const customs = (state.customFrames || []).map((f) => ({
+      id: f.id, name: f.name, cat: fcustCat(f), poses: PB.Frames.poseCount(f) || 4,
+      frame: f
+    }));
+    return [...builtins, ...customs];
+  }
+
+  function fcustCat(f) {
+    if (f && String(f.id || '').startsWith('tpl-')) return 'template';
+    return 'builtin';
+  }
+
+  let frameGallery = null;
+  let frameGalleryMounted = false;
+
+  function galleryFrameFor(item) {
+    if (!item) return null;
+    if (item.builtin && item.frame) return item.frame;
+    if (item.frame) return item.frame;
+    const tpl = PB.Frames.TEMPLATES.find((t) => t.id === item.id);
+    if (tpl) return PB.Frames.buildTemplateFrame(tpl, { poses: state.poseOption || tpl.poses });
+    return null;
+  }
+
+  // Frame yang benar-benar dipakai sesi: aktif + jumlah pose terpilih (1..6).
+  function frameForPoses(frame, poses) {
+    if (!frame) return null;
+    const n = Math.max(1, Math.min(6, parseInt(poses, 10) || PB.Frames.poseCount(frame) || 4));
+    if (PB.Frames.poseCount(frame) === n) return frame;
+    return PB.Frames.buildFrameWithPoses(frame, n);
+  }
+
+  function selectedGalleryItem() {
+    const f = state.activeFrame;
+    if (!f) return null;
+    if (f.kind === 'builtin') return { id: f.id, name: f.name, builtin: true, frame: f };
+    const tplId = String(f.id || '').replace(/^tpl-/, '');
+    const tpl = PB.Frames.TEMPLATES.find((t) => t.id === tplId);
+    if (tpl) return { id: tpl.id, name: tpl.name, cat: tpl.cat, poses: tpl.poses, frame: f };
+    return { id: f.id, name: f.name, frame: f };
+  }
+
+  function mountFrameGallery() {
+    if (frameGalleryMounted && frameGallery) return frameGallery;
+    const wrap = $('frame-picker-page');
+    if (!wrap) return null;
+    frameGalleryMounted = true;
+    frameGallery = PB.TemplateGallery.mount(wrap, {
+      ids: { search: 'frame-search', cats: 'frame-cats', grid: 'frame-grid', empty: 'frame-empty', count: 'frame-count' },
+      extra: galleryItems(),
+      onPick: (item) => { pickGalleryItem(item); }
+    });
+    return frameGallery;
+  }
+
+  function refreshFrameGallery() {
+    // extra (bawaan + custom lama) bisa berubah; mount ulang simpelnya dengan refresh
+    const wrap = $('frame-picker-page');
+    if (!wrap) return;
+    wrap.innerHTML = '';
+    frameGalleryMounted = false;
+    frameGallery = null;
+    mountFrameGallery();
+    markSelectedInGallery();
+  }
+
+  function markSelectedInGallery() {
+    requestAnimationFrame(() => {
+      const selId = selectedGalleryItem() ? selectedGalleryItem().id : null;
+      document.querySelectorAll('#frame-grid .tpl-card').forEach((card) => {
+        const on = !!selId && card.dataset.template === selId;
+        card.classList.toggle('selected', on);
+        let check = card.querySelector('.tpl-check');
+        if (on && !check) {
+          check = document.createElement('span');
+          check.className = 'tpl-check';
+          check.textContent = '✓ Terpilih';
+          card.appendChild(check);
+        } else if (!on && check) {
+          check.remove();
+        }
+      });
+    });
+  }
+
+  async function pickGalleryItem(item) {
+    if (!item) return;
+    if (state.phase === 'running') {
+      U.toast('Sesi lagi jalan — tunggu selesai dulu ya.', 'info', 2400);
+      return;
+    }
+    const base = item.builtin && item.frame ? item.frame : (item.frame || null);
+    if (base) {
+      // bawaan / custom lama: pakai frame aslinya dengan jumlah pose terpilih
+      const poses = state.poseOption || PB.Frames.poseCount(base) || 4;
+      const frame = frameForPoses(base, poses);
+      await chooseFrame(frame, { broadcast: true });
+      return;
+    }
+    const tpl = PB.Frames.TEMPLATES.find((t) => t.id === item.id);
+    if (!tpl) return;
+    await applyTemplateFromRoom(tpl, { poses: state.poseOption || tpl.poses });
+  }
+
+  async function renderFramePreview() {
+    const canvas = $('preview-strip-canvas');
+    const camCanvas = $('preview-cam-canvas');
+    const nameEl = $('pv-name');
+    const metaEl = $('pv-meta');
+    const frame = state.activeFrame;
+    if (!frame) return;
+    const seq = ++state.previewSeq;
+    const poses = currentPoseCount();
+    if (nameEl) nameEl.textContent = frame.name;
+    const catLabel = frame.kind === 'builtin' ? 'Frame Bawaan'
+      : (String(frame.id || '').startsWith('tpl-') ? 'Template' : 'Frame Tersimpan');
+    if (metaEl) metaEl.textContent = `${catLabel} · ${poses} pose · ${frame.slots.length} kotak foto · kolom kiri = kamu, kanan = pasangan`;
+    renderPoseOptions();
+    // preview hasil strip (foto dummy)
+    if (canvas) {
+      try {
+        await PB.Strip.render(canvas, frame, previewShots(frame), {
+          dateOn: state.dateOn,
+          caption: frame.caption
+        });
+      } catch (e) { /* diam */ }
+    }
+    if (seq !== state.previewSeq) return;
+    // preview saat foto: kotak panduan punyamu + angka 5
+    if (camCanvas) {
+      try {
+        const ctx = camCanvas.getContext('2d');
+        ctx.clearRect(0, 0, camCanvas.width, camCanvas.height);
+        const grad = ctx.createLinearGradient(0, 0, camCanvas.width, camCanvas.height);
+        grad.addColorStop(0, '#ffe0ec'); grad.addColorStop(1, '#e6e0ff');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, camCanvas.width, camCanvas.height);
+        const side = state.mode === 'room' && state.role === 'guest' ? 'b' : 'a';
+        const slot = (frame.slots || []).find((s) => s.who === side && s.pose === 0) ||
+          (frame.slots || []).find((s) => s.pose === 0) || (frame.slots || [])[0];
+        PB.Strip.drawLiveOverlay(camCanvas, frame, slot);
+      } catch (e) { /* diam */ }
+    }
+    markSelectedInGallery();
+    updateFramePageControls();
+  }
+
+  function renderPoseOptions() {
+    const wrap = $('pose-opts');
+    if (!wrap) return;
+    const opts = PB.Frames.POSE_OPTIONS || [1, 2, 3, 4, 5, 6];
+    const cur = Math.max(1, Math.min(6, state.poseOption || currentPoseCount() || 4));
+    wrap.innerHTML = '';
+    for (const n of opts) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pose-opt' + (n === cur ? ' selected' : '');
+      b.dataset.poses = String(n);
+      b.textContent = n + (n === 1 ? ' foto' : ' foto');
+      wrap.appendChild(b);
+    }
+    const hint = $('pose-hint');
+    if (hint) hint.textContent = `Strip jadi ${cur} pose × 2 kotak = ${cur * 2} foto (${cur} pose buat kamu, ${cur} buat pasangan).`;
+  }
+
+  async function setPoseOption(n) {
+    const poses = Math.max(1, Math.min(6, parseInt(n, 10) || 4));
+    state.poseOption = poses;
+    renderPoseOptions();
+    const base = state.activeFrame;
+    if (!base) return;
+    if (state.phase === 'running') { U.toast('Sesi lagi jalan — tunggu selesai dulu ya.', 'info', 2200); return; }
+    const frame = frameForPoses(base, poses);
+    // simpan varian pose ini sebagai frame aktif (dan sinkronkan ke pasangan)
+    state.activeFrame = frame;
+    syncCaptionFromFrame(frame);
+    updateDots();
+    updateStageHint();
+    updateControls();
+    await renderStripPreview();
+    renderFramePreview();
+    if (state.mode === 'room' && state.room && state.partner) {
+      // frame dengan jumlah pose baru harus ikut terkirim penuh (id sama, slots beda)
+      await chooseFrame(frame, { broadcast: true });
+    }
+  }
+
+  function setPvTab(tab) {
+    state.pvTab = tab === 'saat' ? 'saat' : 'hasil';
+    const tHasil = $('tab-pv-hasil'), tSaat = $('tab-pv-saat');
+    const pHasil = $('pv-hasil'), pSaat = $('pv-saat');
+    if (tHasil) { tHasil.classList.toggle('selected', state.pvTab === 'hasil'); tHasil.setAttribute('aria-selected', state.pvTab === 'hasil' ? 'true' : 'false'); }
+    if (tSaat) { tSaat.classList.toggle('selected', state.pvTab === 'saat'); tSaat.setAttribute('aria-selected', state.pvTab === 'saat' ? 'true' : 'false'); }
+    if (pHasil) pHasil.classList.toggle('hidden', state.pvTab !== 'hasil');
+    if (pSaat) pSaat.classList.toggle('hidden', state.pvTab !== 'saat');
+    if (state.pvTab === 'saat') renderFramePreview();
+  }
+
+  /* ============================================================
+   *  Frame picker & preview strip (halaman sesi)
    * ============================================================ */
   function getSelectableFrames() {
     const out = [...PB.Frames.builtins, ...state.customFrames];
@@ -757,58 +994,8 @@
   }
 
   function renderFramePicker() {
-    const wrap = $('frame-picker');
-    if (!wrap) return;
-    state.pickerSeq++;
-    wrap.innerHTML = '';
-    const frames = getSelectableFrames();
-    const activeKey = frameKey(state.activeFrame);
-    for (const frame of frames) {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'frame-card' + (frameKey(frame) === activeKey ? ' selected' : '');
-      btn.title = frame.name;
-      btn.dataset.frameKey = frameKey(frame);
-
-      const c = document.createElement('canvas');
-      c.width = 216;
-      c.height = 540;
-      c.className = 'frame-thumb';
-      const nm = document.createElement('span');
-      nm.className = 'frame-name';
-      nm.textContent = frame.name;
-      if (frame.runtime) {
-        const badge = document.createElement('span');
-        badge.className = 'frame-badge';
-        badge.textContent = 'dari pasangan';
-        nm.appendChild(badge);
-      }
-      const poseN = Math.max(1, PB.Frames.poseCount(frame) || 1);
-      const poseBadge = document.createElement('span');
-      poseBadge.className = 'frame-poses';
-      poseBadge.textContent = `${poseN} pose`;
-      btn.append(c, nm, poseBadge);
-      btn.addEventListener('click', () => {
-        chooseFrame(frame, { broadcast: true }).catch((e) => U.toast('Gagal pilih frame: ' + e.message, 'error'));
-      });
-      wrap.appendChild(btn);
-
-      PB.Strip.render(c, frame, emptyShots(), { dateOn: state.dateOn, caption: frame.caption }).catch(() => {});
-    }
-    if (!frames.length) {
-      wrap.innerHTML = '<p class="hint">Frame belum tersedia.</p>';
-      return;
-    }
-    // gulir picker supaya frame yang aktif kelihatan (penting buat frame custom dari pasangan)
-    const selBtn = wrap.querySelector('.frame-card.selected');
-    if (selBtn) {
-      const wr = wrap.getBoundingClientRect();
-      const sr = selBtn.getBoundingClientRect();
-      if (wr.width > 0) {
-        const targetLeft = Math.max(0, wrap.scrollLeft + (sr.left - wr.left) - (wr.width - sr.width) / 2);
-        try { wrap.scrollTo({ left: targetLeft, behavior: 'smooth' }); } catch (e) { wrap.scrollLeft = targetLeft; }
-      }
-    }
+    mountFrameGallery();
+    markSelectedInGallery();
   }
 
   async function renderStripPreview() {
@@ -846,7 +1033,9 @@
   function applyRemoteFrame(frame) {
     if (!frame) return;
     state.activeFrame = frame;
+    state.poseOption = PB.Frames.poseCount(frame) || 4;
     syncCaptionFromFrame(frame);
+    if (state.view === 'frame') renderFramePreview();
     renderFramePicker();
     updateDots();
     updateStageHint();
@@ -861,8 +1050,10 @@
       return;
     }
     state.activeFrame = frame;
+    state.poseOption = PB.Frames.poseCount(frame) || 4;
     syncCaptionFromFrame(frame);
     renderFramePicker();
+    if (state.view === 'frame') renderFramePreview();
     updateDots();
     updateStageHint();
     updateControls();
@@ -873,6 +1064,7 @@
     state.room.send({
       type: 'frame-select',
       frame: { kind: frame.kind, id: frame.id },
+      poses: PB.Frames.poseCount(frame) || undefined,
       dateOn: state.dateOn
     }).catch(() => {});
 
@@ -905,14 +1097,17 @@
       const fresh = frames.find((f) => f.id === state.activeFrame.id);
       if (fresh) {
         state.activeFrame = fresh;
-      } else if (state.view === 'room') {
+        state.poseOption = PB.Frames.poseCount(fresh) || 4;
+      } else if (state.view === 'room' || state.view === 'frame') {
         const fallback = defaultFrame();
         state.preferredFrameId = null;
-        state.activeFrame = fallback;
+        state.activeFrame = PB.Frames.buildFrameWithPoses(fallback, state.poseOption || 4);
+        state.poseOption = PB.Frames.poseCount(state.activeFrame) || 4;
         if (state.room && state.partner) {
           state.room.send({
             type: 'frame-select',
             frame: { kind: 'builtin', id: fallback.id },
+            poses: state.poseOption || undefined,
             dateOn: state.dateOn
           }).catch(() => {});
         }
@@ -920,12 +1115,14 @@
         updateDots();
         updateStageHint();
         renderStripPreview();
+        if (state.view === 'frame') renderFramePreview();
       }
     }
 
-    if (state.view === 'room') {
+    if (state.view === 'room' || state.view === 'frame') {
       renderFramePicker();
       updateControls();
+      if (state.view === 'frame') { refreshFrameGallery(); updateFramePageControls(); }
     }
   }
 
@@ -933,13 +1130,8 @@
     await reloadCustomFrames();
     const fresh = state.customFrames.find((f) => f.id === frame.id) || frame;
     state.preferredFrameId = fresh.id;
-    if (state.view !== 'room') return;
-    // frame yang baru disimpan/diubah: caption dari frame dipakai kalau user belum ngetik caption sendiri
-    if (fresh.caption && fresh.caption.text) {
-      state.captionText = fresh.caption.text.slice(0, 48);
-      const input = $('input-caption');
-      if (input) input.value = state.captionText;
-    }
+    if (state.view === 'lobby') return;
+    state.poseOption = PB.Frames.poseCount(fresh) || 4;
     await chooseFrame(fresh, { broadcast: true });
   }
 
@@ -1112,6 +1304,7 @@
     state.room.send({
       type: 'frame-select',
       frame: { kind: state.activeFrame.kind, id: state.activeFrame.id },
+      poses: PB.Frames.poseCount(state.activeFrame) || undefined,
       dateOn: state.dateOn
     }).catch(() => {});
     if (state.activeFrame.kind === 'custom' && !state.activeFrame.runtime) {
@@ -1132,10 +1325,10 @@
    * ============================================================ */
   function applyDateOn(on, { broadcast = false } = {}) {
     state.dateOn = !!on;
-    const t = $('toggle-date');
+    const t = $('toggle-date-frame');
     if (t) t.checked = state.dateOn;
-    renderFramePicker();
     renderStripPreview();
+    if (state.view === 'frame') renderFramePreview();
     if (broadcast && state.mode === 'room' && state.room) {
       state.room.send({ type: 'date-toggle', on: state.dateOn }).catch(() => {});
     }
@@ -1173,13 +1366,15 @@
     }
   }
 
-  function sfxBeep(freq, dur) { if (state.sfxOn) U.Sfx.beep(freq, dur); }
-  function sfxShutter() { if (state.sfxOn) U.Sfx.shutter(); }
+  function sfxBeep(freq, dur) { U.Sfx.beep(freq, dur); }
+  function sfxShutter() { U.Sfx.shutter(); }
 
   async function runCountdown(sid, secOverride) {
     const el = $('countdown');
     if (!el) return;
-    const sec = Math.max(1, Math.min(9, secOverride || state.countdownSec || 3));
+    // selalu 5 detik buat semua pose & kedua sisi (biar tetap sinkron)
+    const sec = COUNTDOWN_SEC;
+    void secOverride;
     el.classList.remove('hidden');
     for (let n = sec; n >= 1; n--) {
       if (state.cancelFlag || state.sessionId !== sid) {
@@ -1217,81 +1412,12 @@
     }
   }
 
-  // Burst: ambil N foto berurutan, lalu pemain pilih yang paling bagus di layar kamera.
-  function showBurstPicker(frames) {
-    return new Promise((resolve) => {
-      const wrap = $('burst-picker');
-      if (!wrap) { resolve(0); return; }
-      state.burstResolve = resolve;
-      wrap.innerHTML = '';
-      const title = document.createElement('p');
-      title.className = 'bp-title';
-      title.textContent = 'Pilih foto terbaik buat pose ini 😊';
-      const sub = document.createElement('p');
-      sub.className = 'bp-sub';
-      sub.textContent = 'Klik salah satu foto — yang lain dibuang.';
-      const row = document.createElement('div');
-      row.className = 'bp-row';
-      frames.forEach((f, i) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'bp-thumb';
-        b.dataset.burst = String(i);
-        const img = document.createElement('img');
-        img.src = f;
-        img.alt = 'Foto ' + (i + 1);
-        const lab = document.createElement('span');
-        lab.textContent = 'Pilih #' + (i + 1);
-        b.append(img, lab);
-        row.appendChild(b);
-      });
-      wrap.append(title, sub, row);
-      wrap.classList.remove('hidden');
-      const finish = (idx) => {
-        if (state.burstResolve !== resolve) return;
-        state.burstResolve = null;
-        clearTimeout(state.burstTimer);
-        wrap.classList.add('hidden');
-        wrap.innerHTML = '';
-        resolve(idx);
-      };
-      state.burstPick = finish;
-      row.addEventListener('click', (ev) => {
-        const b = ev.target.closest('[data-burst]');
-        if (b) finish(parseInt(b.dataset.burst, 10) || 0);
-      });
-      // kalau nggak milih dalam 12 detik, otomatis pakai foto terakhir
-      state.burstTimer = setTimeout(() => finish(frames.length - 1), 12000);
-    });
-  }
-
-  function cancelBurst() {
-    if (state.burstPick) {
-      const fn = state.burstPick;
-      state.burstPick = null;
-      fn(-1);
-    }
-  }
-
   async function runBurstCapture(sid) {
-    const n = Math.max(1, Math.min(5, state.burstCount || 1));
-    if (n <= 1) {
-      doFlash();
-      sfxShutter();
-      return await captureOne(state.mirror);
-    }
-    const frames = [];
-    for (let i = 0; i < n; i++) {
-      if (state.cancelFlag || state.sessionId !== sid) return null;
-      doFlash();
-      sfxShutter();
-      frames.push(await captureOne(i % 2 ? !state.mirror : state.mirror));
-      if (i < n - 1) await sleep(380);
-    }
-    if (state.cancelFlag || state.sessionId !== sid) return null;
-    const idx = await showBurstPicker(frames);
-    if (idx < 0 || state.cancelFlag || state.sessionId !== sid) return null;
-    return frames[idx] || frames[0];
+    // burst dihapus: satu jepretan per pose (countdown 5 detik tetap di runPoseLocal)
+    void sid;
+    doFlash();
+    sfxShutter();
+    return await captureOne(state.mirror);
   }
 
   function publishShot(side, pose, dataUrl) {
@@ -1310,10 +1436,6 @@
     if (!sideHasPose(side, pose)) return;
     if (!state.cameraReady || !PB.Camera.isRunning()) {
       throw new Error('Kamera belum siap — pose ini dilewati.');
-    }
-    if (!retake) {
-      const idea = state.ideasOn ? PB.Frames.poseIdea(state.sessionId, pose) : '';
-      showIdea(idea, retake ? pose : pose);
     }
     await runCountdown(sid);
     if (state.cancelFlag || state.sessionId !== sid) {
@@ -1411,8 +1533,8 @@
         launchPose(sid, pose);
       }
 
-      const poseWait = state.burstCount > 1 ? 20000 : 9000;
-      const retryWait = state.burstCount > 1 ? 9000 : 4500;
+      const poseWait = COUNTDOWN_SEC * 1000 + 6000;
+      const retryWait = 4500;
       let ok = await waitPoseDone(sid, pose, needA, needB, poseWait);
       if (!ok && state.sessionId === sid && !state.cancelFlag) {
         // minta kirim ulang foto pasangan yang belum masuk (kalau pasangan masih online)
@@ -1441,8 +1563,6 @@
     U.Sfx.unlock();
     PB.Strip.clearPhotoCache();
     state.sessionId = U.uid(12);
-    state.gallerySessionId = state.sessionId;
-    state.stripSavedFor = null;
     state.cancelFlag = false;
     state.phase = 'running';
     state.poseIndex = -1;
@@ -1476,8 +1596,6 @@
     if (state.phase !== 'running' && !state.retakeMode) return;
     const sid = state.sessionId;
     state.cancelFlag = true;
-    cancelBurst();
-    hideIdea();
     const wasRetake = state.retakeMode;
     state.retakeMode = false;
     state.retakeId = null;
@@ -1500,12 +1618,9 @@
 
   async function finishSession() {
     if (state.view !== 'room') return;
-    cancelBurst();
-    hideIdea();
     state.phase = 'done';
     state.retakeMode = false;
     state.retakeId = null;
-    state.stripSavedFor = null;
     state.soloBothStep = 'a';
     state.poseIndex = -1;
     state.poseRunning = null;
@@ -1525,7 +1640,7 @@
       const anyMissing = slots.some((s) => !state.shots[s.who] || !state.shots[s.who][s.pose]);
       if (anyMissing) {
         U.toast('Sesi selesai! Ada foto yang belum masuk — slotnya ditandai di strip.', 'info', 4600);
-        saveStripToGallery().catch(() => {});
+        
         return;
       }
     }
@@ -1534,7 +1649,7 @@
         const anyMissing = activeSlots().some((s) => !state.shots[s.who] || !state.shots[s.who][s.pose]);
         if (anyMissing) {
           U.toast('Sesi selesai! Ada kotak yang belum kebagian foto — coba ulangi ya.', 'info', 4200);
-          saveStripToGallery().catch(() => {});
+          
           return;
         }
       } else {
@@ -1542,12 +1657,12 @@
         const anyMissing = activeSlots().some((s) => s.who === solo && !state.shots[solo][s.pose]);
         if (anyMissing) {
           U.toast('Sesi selesai! Ada kotak yang belum kebagian foto — coba ulangi ya.', 'info', 4200);
-          saveStripToGallery().catch(() => {});
+          
           return;
         }
       }
     }
-    saveStripToGallery().catch(() => {});
+    
     U.toast('Sesi selesai! Stripnya siap diunduh ✨', 'success', 3200);
   }
 
@@ -1566,40 +1681,6 @@
       t.getContext('2d').drawImage(canvas, 0, 0, 216, 540);
       return U.canvasToBlob(t, 'image/jpeg', 0.72);
     })();
-  }
-
-  // Simpan hasil strip ke galeri perangkat (sekali per sesi; retake memperbarui tampilan sesi itu).
-  async function saveStripToGallery() {
-    if (state.view !== 'room' || !hasAnyPhoto() || !state.activeFrame) return null;
-    const baseSid = state.gallerySessionId || state.sessionId || ('strip-' + Date.now().toString(36));
-    state.gallerySessionId = baseSid;
-    const sid = baseSid;
-    const key = sid + ':' + currentPoseCount();
-    if (state.stripSavedFor === key) return null;
-    try {
-      const canvas = await renderStripToCanvas();
-      const blob = await U.canvasToBlob(canvas, 'image/png');
-      const thumb = await stripThumbBlob(canvas);
-      const name = state.activeFrame.name || 'Strip';
-      const record = {
-        id: 'g-' + sid,
-        name: stripFilename(),
-        frameName: name,
-        blob,
-        thumbBlob: thumb,
-        createdAt: Date.now(),
-        sessionId: sid
-      };
-      await PB.FrameStore.stripPut(record);
-      state.stripSavedFor = key;
-      const note = $('gallery-note');
-      if (note) note.classList.remove('hidden');
-      if (state.galleryOpen) renderGallery();
-      return record;
-    } catch (e) {
-      console.warn('[kita-booth] galeri strip gagal simpan:', e);
-      return null;
-    }
   }
 
   async function downloadStrip() {
@@ -1677,8 +1758,6 @@
     updateControls();
     updateStageHint();
     await renderStripPreview();
-    // retake memperbarui hasil galeri sesi ini
-    if (ok) saveStripToGallery().catch(() => {});
     if (ok) U.toast('Pose berhasil diulang ✨', 'success', 2400);
     else U.toast('Pose belum berhasil diulang — coba lagi ya.', 'info', 2800);
   }
@@ -1695,7 +1774,6 @@
     if (!slot) { U.toast('Kotak itu nggak ada di frame aktif.', 'info', 2600); return; }
 
     U.Sfx.unlock();
-    cancelBurst();
     const revBefore = state.shotRev[side][pose];
     const rid = U.uid(12);
     state.sessionId = rid;
@@ -1727,7 +1805,7 @@
       if (state.retakeMode) await finishRetake(false);
       return;
     }
-    const ok = await waitRetakeDone(rid, side, pose, revBefore, state.burstCount > 1 ? 16000 : 10000);
+    const ok = await waitRetakeDone(rid, side, pose, revBefore, COUNTDOWN_SEC * 1000 + 6000);
     if (state.cancelFlag || state.sessionId !== rid) {
       if (state.retakeMode) await finishRetake(false);
       return;
@@ -1738,13 +1816,12 @@
 
   // Dipanggil di kedua sisi (pembuat room / pasangan) saat ada permintaan retake.
   function onRetakeStart(msg) {
-    if (state.view !== 'room' || state.mode !== 'room') return;
+    if (state.mode !== 'room') return;
+    if (state.view === 'frame') showPhotoPage();
     const pose = Number(msg.pose);
     if (!Number.isInteger(pose) || pose < 0 || pose >= MAX_POSES) return;
     const total = Number(msg.total);
     const side = msg.side === 'b' ? 'b' : (msg.side === 'a' ? 'a' : null);
-    cancelBurst();
-    hideIdea();
     state.sessionId = msg.sessionId;
     state.cancelFlag = false;
     state.retakeMode = true;
@@ -1772,13 +1849,8 @@
   }
 
   async function onRetakeDone(msg) {
-    if (state.view !== 'room') return;
     if (state.retakeMode && msg.sessionId === state.sessionId) {
-      const ok = msg.ok !== false;
-      // simpan hasil retake ke galeri (sesi asli tetap galeri yang sama;
-      // untuk tamu yang motret ulang, ini membuat strip galeri terbaru baginya)
-      if (ok) saveStripToGallery().catch(() => {});
-      await finishRetake(ok);
+      await finishRetake(msg.ok !== false);
     }
   }
 
@@ -1787,6 +1859,7 @@
    * ============================================================ */
   async function onSessionStart(msg) {
     if (state.role !== 'guest') return;
+    if (state.view === 'frame') showPhotoPage();
     state.sessionId = msg.sessionId;
     state.gallerySessionId = msg.sessionId;
     state.stripSavedFor = null;
@@ -1797,8 +1870,6 @@
     state.retakeMode = false;
     state.retakeId = null;
     state.retakeSel = null;
-    cancelBurst();
-    hideIdea();
     const total = Number(msg.total);
     state.sessionPoses = Number.isInteger(total) && total >= 1 && total <= MAX_POSES ? total : currentPoseCount();
     state.photoAckWaiters.clear();
@@ -1815,14 +1886,13 @@
 
   async function onPose(msg) {
     if (state.role !== 'guest') return;
+    if (state.view === 'frame') showPhotoPage();
     const pose = Number(msg.pose);
     if (!Number.isInteger(pose) || pose < 0 || pose >= MAX_POSES) return;
     const total = Number(msg.total);
     if (msg.sessionId !== state.sessionId) {
       // session-start mungkin kelewat -> mulai dari sini
       state.sessionId = msg.sessionId;
-      state.gallerySessionId = msg.sessionId;
-      state.stripSavedFor = null;
       state.cancelFlag = false;
       state.phase = 'running';
       state.poseIndex = -1;
@@ -1830,8 +1900,6 @@
       state.retakeMode = false;
       state.retakeId = null;
       state.retakeSel = null;
-      cancelBurst();
-      hideIdea();
       state.sessionPoses = Number.isInteger(total) && total >= 1 && total <= MAX_POSES ? total : currentPoseCount();
       state.photoAckWaiters.clear();
       state.shots = emptyShots();
@@ -1887,8 +1955,6 @@
   function onRemoteCancel(msg) {
     if (state.retakeMode && msg.sessionId === state.sessionId) {
       state.cancelFlag = true;
-      cancelBurst();
-      hideIdea();
       finishRetake(false).catch(() => {});
       return;
     }
@@ -1913,14 +1979,27 @@
     }
     const f = msg.frame;
     if (!f || !f.id) return;
+    // jumlah pose ikut terkirim (1..6) — penting buat frame bawaan yang variannya cuma ada di sisi pengirim
+    const poses = Number.isInteger(msg.poses) && msg.poses >= 1 && msg.poses <= 6 ? msg.poses : null;
     if (f.kind === 'builtin') {
       const b = builtinById(f.id);
-      if (b) applyRemoteFrame(b);
+      if (b) applyRemoteFrame(poses ? frameForPoses(b, poses) : b);
     } else {
       const found = findLocalFrame(f.id);
       if (found) {
-        applyRemoteFrame(found);
+        // frame custom lama: kalau jumlah pose beda, pakai varian lokalnya (lalu ikut tersinkron ulang)
+        applyRemoteFrame(poses && PB.Frames.poseCount(found) !== poses ? frameForPoses(found, poses) : found);
         if (!found.runtime) setFrameStatus('');
+      } else if (poses) {
+        // template dari pasangan yang belum ada lokal: bangun dari katalog template
+        // (transfer frame penuh menyusul; ini cuma jaga-jaga biar preview langsung kebentuk)
+        const tpl = PB.Frames.TEMPLATES.find((t) => ('tpl-' + t.id) === f.id);
+        if (tpl) {
+          const built = PB.Frames.buildTemplateFrame(tpl, { poses });
+          built.id = f.id;
+          state.runtimeFrames.set(built.id, built);
+          applyRemoteFrame(built);
+        }
       }
     }
   }
@@ -1979,6 +2058,7 @@
     updatePartnerUI();
     updateStageHint();
     updateControls();
+    updateFramePageControls();
 
     if (state.mode !== 'room' || !state.room) return;
 
@@ -2017,194 +2097,20 @@
   }
 
   /* ============================================================
-   *  Galeri strip tersimpan (IndexedDB, perangkat ini saja)
+   *  Template langsung dari halaman Pilih Frame
    * ============================================================ */
-  const galleryObjUrls = new Map();
-  function urlForBlob(blob) {
-    if (!blob) return '';
-    const key = blob.type + ':' + blob.size + ':' + (blob._objUrlKey || '');
-    if (galleryObjUrls.has(key)) return galleryObjUrls.get(key);
-    const url = URL.createObjectURL(blob);
-    galleryObjUrls.set(key, url);
-    return url;
-  }
-  function revokeGalleryUrls() {
-    for (const url of galleryObjUrls.values()) { try { URL.revokeObjectURL(url); } catch (e) { /* diam */ } }
-    galleryObjUrls.clear();
-  }
-
-function galleryItem(rec, { big = false } = {}) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'gallery-item';
-    btn.dataset.galleryId = rec.id;
-    const url = urlForBlob(rec.thumbBlob || rec.blob);
-    const img = document.createElement('img');
-    img.src = url;
-    img.alt = 'Strip ' + (rec.frameName || '');
-    const cap = document.createElement('span');
-    cap.className = 'gallery-cap';
-    cap.textContent = (rec.frameName || 'Strip') + ' · ' + formatGalleryDate(rec.createdAt);
-    btn.append(img, cap);
-    return btn;
-  }
-
-  function formatGalleryDate(ts) {
-    try { return new Date(ts).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; }
-  }
-
-  async function renderGallery() {
-    const inline = $('gallery-grid');
-    const modalGrid = $('gallery-grid-modal');
-    if (!inline && !modalGrid) return;
-    revokeGalleryUrls();
-    const list = await PB.FrameStore.stripGetAll();
-    const has = list.length > 0;
-    const emptyHtml = '<p class="hint">Belum ada strip tersimpan. Foto dulu ya — hasilnya muncul di sini otomatis.</p>';
-    if (inline) {
-      inline.innerHTML = '';
-      if (!has) inline.innerHTML = emptyHtml;
-      for (const rec of list) inline.appendChild(galleryItem(rec));
-    }
-    if (modalGrid) {
-      modalGrid.innerHTML = '';
-      if (!has) modalGrid.innerHTML = emptyHtml;
-      for (const rec of list) modalGrid.appendChild(galleryItem(rec));
-    }
-    const note = $('gallery-note');
-    if (note) note.classList.toggle('hidden', !has);
-    if (!has && state.galleryDetailId) backToGalleryGrid();
-  }
-
-  function setGalleryOpen(open) {
-    state.galleryOpen = !!open;
-    const card = $('gallery-card');
-    if (card) card.classList.toggle('hidden', !open);
-    if (open) {
-      renderGallery().catch(() => {});
-      setTimeout(() => { const c = $('gallery-card'); if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 60);
-    }
-  }
-
-  function openGalleryModal() {
-    const m = $('modal-gallery');
-    if (!m) return;
-    m.classList.remove('hidden');
-    document.body.classList.add('modal-open');
-    backToGalleryGrid();
-    renderGallery().catch(() => {});
-  }
-
-  function closeGalleryModal() {
-    const m = $('modal-gallery');
-    if (m) m.classList.add('hidden');
-    if (document.getElementById('modal-editor') && !document.getElementById('modal-editor').classList.contains('hidden')) {
-      document.body.classList.add('modal-open');
-    } else {
-      document.body.classList.remove('modal-open');
-    }
-  }
-
-  function backToGalleryGrid() {
-    state.galleryDetailId = null;
-    const view = $('gallery-view'), detail = $('gallery-detail');
-    if (view) view.classList.remove('hidden');
-    if (detail) detail.classList.add('hidden');
-  }
-
-  async function showGalleryDetail(id) {
-    const rec = await PB.FrameStore.stripGet(id);
-    if (!rec) { renderGallery().catch(() => {}); return; }
-    state.galleryDetailId = id;
-    const view = $('gallery-view'), detail = $('gallery-detail'), img = $('gallery-detail-img'), meta = $('gallery-detail-meta');
-    if (img) img.src = urlForBlob(rec.blob);
-    if (meta) meta.textContent = (rec.frameName || 'Strip') + ' · ' + formatGalleryDate(rec.createdAt) + (rec.name ? ' · ' + rec.name : '');
-    if (view) view.classList.add('hidden');
-    if (detail) detail.classList.remove('hidden');
-  }
-
-  async function galleryDownloadCurrent() {
-    const rec = state.galleryDetailId ? await PB.FrameStore.stripGet(state.galleryDetailId) : null;
-    if (!rec || !rec.blob) return;
-    U.downloadBlob(rec.blob, rec.name || 'kita-booth-strip.png');
-    U.toast('Strip terunduh 🎉', 'success', 2200);
-  }
-
-  async function galleryShareCurrent() {
-    const rec = state.galleryDetailId ? await PB.FrameStore.stripGet(state.galleryDetailId) : null;
-    if (!rec || !rec.blob) return;
-    const file = new File([rec.blob], rec.name || 'kita-booth-strip.png', { type: 'image/png' });
-    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], title: 'kita·booth', text: 'Strip foto kita 💕' });
-        U.toast('Strip dibagikan 🎉', 'success', 2200);
-        return;
-      } catch (e) {
-        if (e && e.name === 'AbortError') return;
-        console.warn('[kita-booth] share galeri gagal, fallback unduh:', e);
-      }
-    }
-    U.downloadBlob(rec.blob, rec.name || 'kita-booth-strip.png');
-    U.toast('Browser ini belum support share langsung — PNG diunduh.', 'info', 3600);
-  }
-
-  async function galleryDeleteCurrent() {
-    const id = state.galleryDetailId;
-    if (!id) return;
-    if (!confirm('Hapus strip ini dari galeri?')) return;
-    await PB.FrameStore.stripRemove(id);
-    backToGalleryGrid();
-    renderGallery().catch(() => {});
-    U.toast('Strip dihapus dari galeri.', 'info', 2200);
-  }
-
-  /* ============================================================
-   *  Template langsung dari room/lobby
-   * ============================================================ */
-  let roomTplGallery = null;
-  let roomTplMounted = false;
-
-  function openTemplatesModal() {
-    const m = $('modal-templates');
-    if (!m) return;
-    mountRoomTemplateGallery();
-    m.classList.remove('hidden');
-    document.body.classList.add('modal-open');
-    if (roomTplGallery && roomTplGallery.refresh) roomTplGallery.refresh();
-  }
-
-  function closeTemplatesModal() {
-    const m = $('modal-templates');
-    if (m) m.classList.add('hidden');
-    if (document.getElementById('modal-editor') && !document.getElementById('modal-editor').classList.contains('hidden')) {
-      document.body.classList.add('modal-open');
-    } else {
-      document.body.classList.remove('modal-open');
-    }
-  }
-
-  function mountRoomTemplateGallery() {
-    if (roomTplMounted) return roomTplGallery;
-    const wrap = $('room-tpl-gallery');
-    if (!wrap) return null;
-    roomTplMounted = true;
-    roomTplGallery = PB.TemplateGallery.mount(wrap, {
-      ids: { search: 'room-tpl-search', cats: 'room-tpl-cats', grid: 'room-tpl-grid', empty: 'room-tpl-empty', count: 'room-template-count' },
-      onPick: (tpl) => { applyTemplateFromRoom(tpl); }
-    });
-    return roomTplGallery;
-  }
-
-  // Klik template di room: bangun frame, simpan sebagai frame custom (sekali per template),
-  // lalu aktifkan + kirim ke pasangan. Belum di room (lobby) -> simpan & jadikan pilihan berikutnya.
-  async function applyTemplateFromRoom(tpl) {
+  // Klik template di halaman Pilih Frame: bangun frame dengan jumlah pose terpilih,
+  // simpan sebagai frame custom (sekali per template+pose), aktifkan & kirim ke pasangan.
+  async function applyTemplateFromRoom(tpl, opts = {}) {
     if (!tpl) return;
     if (state.phase === 'running') {
       U.toast('Sesi lagi jalan — tunggu selesai atau batalkan dulu ya.', 'info', 2400);
       return;
     }
+    const poses = Math.max(1, Math.min(6, parseInt(opts.poses, 10) || tpl.poses || 4));
+    state.poseOption = poses;
     let frame;
-    try { frame = PB.Frames.buildTemplateFrame(tpl); } catch (err) { U.toast('Template gagal dimuat: ' + err.message, 'error'); return; }
+    try { frame = PB.Frames.buildTemplateFrame(tpl, { poses }); } catch (err) { U.toast('Template gagal dimuat: ' + err.message, 'error'); return; }
     frame.id = 'tpl-' + tpl.id;
     const now = Date.now();
     const existing = await PB.FrameStore.get(frame.id);
@@ -2222,22 +2128,11 @@ function galleryItem(rec, { big = false } = {}) {
       U.toast('Gagal menyimpan template: ' + err.message, 'error');
       return;
     }
-    closeTemplatesModal();
     await reloadCustomFrames();
     const fresh = state.customFrames.find((f) => f.id === record.id) || record;
     state.preferredFrameId = fresh.id;
-    if (state.view !== 'room') {
-      U.toast(`Template "${tpl.name}" tersimpan — bakal dipakai otomatis pas kamu masuk room ✨`, 'success', 3200);
-      return;
-    }
     await chooseFrame(fresh, { broadcast: true });
     U.toast(`Template "${tpl.name}" dipasang ✨`, 'success', 2400);
-  }
-
-  function randomRoomTemplate() {
-    const g = mountRoomTemplateGallery();
-    const pick = g ? g.random() : PB.Frames.TEMPLATES[Math.floor(Math.random() * PB.Frames.TEMPLATES.length)];
-    if (pick) applyTemplateFromRoom(pick);
   }
 
   /* ============================================================
@@ -2282,7 +2177,6 @@ function galleryItem(rec, { big = false } = {}) {
     $('btn-create-room').addEventListener('click', createRoom);
     $('btn-join-room').addEventListener('click', joinRoom);
     $('btn-solo').addEventListener('click', startSolo);
-    $('btn-lobby-editor').addEventListener('click', () => PB.FrameEditor.open());
 
     const codeInput = $('input-code');
     codeInput.addEventListener('input', () => {
@@ -2297,6 +2191,7 @@ function galleryItem(rec, { big = false } = {}) {
     $('input-name').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') createRoom(); });
 
     $('btn-leave').addEventListener('click', leaveRoom);
+    $('btn-leave-frame').addEventListener('click', leaveRoom);
     $('btn-copy-code').addEventListener('click', async () => {
       if (state.mode !== 'room' || !state.room) return;
       const code = U.formatCode(state.room.code);
@@ -2311,40 +2206,45 @@ function galleryItem(rec, { big = false } = {}) {
       if (ok) U.toast('Link undangan disalin 🔗 — kirim ke pasangan, tinggal klik!', 'success', 2800);
       else U.toast('Link: ' + link, 'info', 3800);
     });
+    const copyLinkFrame = $('btn-copy-link-frame');
+    if (copyLinkFrame) copyLinkFrame.addEventListener('click', async () => {
+      if (state.mode !== 'room' || !state.room) return;
+      const link = roomInviteLink(state.room.code);
+      const ok = await U.copyText(link);
+      if (ok) U.toast('Link undangan disalin 🔗 — kirim ke pasangan, tinggal klik!', 'success', 2800);
+      else U.toast('Link: ' + link, 'info', 3800);
+    });
 
     $('btn-start').addEventListener('click', startSession);
     $('btn-cancel').addEventListener('click', cancelSession);
     $('btn-download').addEventListener('click', downloadStrip);
     $('btn-share').addEventListener('click', shareStrip);
     $('btn-retake').addEventListener('click', startRetake);
-    $('btn-open-editor').addEventListener('click', () => PB.FrameEditor.open());
-    $('btn-open-templates').addEventListener('click', openTemplatesModal);
-    $('btn-close-templates').addEventListener('click', closeTemplatesModal);
-    $('btn-room-template-random').addEventListener('click', randomRoomTemplate);
-    $('btn-gallery').addEventListener('click', () => setGalleryOpen(!state.galleryOpen));
-    $('btn-close-gallery').addEventListener('click', () => setGalleryOpen(false));
-    $('btn-close-gallery-modal').addEventListener('click', closeGalleryModal);
-    $('btn-gallery-back').addEventListener('click', backToGalleryGrid);
-    $('btn-gallery-download').addEventListener('click', galleryDownloadCurrent);
-    $('btn-gallery-share').addEventListener('click', galleryShareCurrent);
-    $('btn-gallery-delete').addEventListener('click', galleryDeleteCurrent);
-    $('gallery-grid').addEventListener('click', (ev) => {
-      const b = ev.target.closest('[data-gallery-id]');
-      if (!b) return;
-      openGalleryModal();
-      showGalleryDetail(b.dataset.galleryId);
+    $('btn-change-frame').addEventListener('click', () => {
+      if (state.phase === 'running') { U.toast('Tunggu sesi selesai dulu ya.', 'info', 2200); return; }
+      state.retakeSel = null;
+      showFramePage();
     });
-    $('gallery-grid-modal').addEventListener('click', (ev) => {
-      const b = ev.target.closest('[data-gallery-id]');
-      if (!b) return;
-      showGalleryDetail(b.dataset.galleryId);
+    $('btn-to-photo').addEventListener('click', () => {
+      if (state.mode === 'room' && !state.partner) { U.toast('Tunggu pasangan masuk dulu ya.', 'info', 2600); return; }
+      showPhotoPage();
+      renderStripPreview();
+      updateControls();
     });
-    $('modal-templates').addEventListener('click', (ev) => { if (ev.target === $('modal-templates')) closeTemplatesModal(); });
-    $('modal-gallery').addEventListener('click', (ev) => { if (ev.target === $('modal-gallery')) closeGalleryModal(); });
+    $('tab-pv-hasil').addEventListener('click', () => setPvTab('hasil'));
+    $('tab-pv-saat').addEventListener('click', () => setPvTab('saat'));
+    $('pose-opts').addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-poses]');
+      if (b) setPoseOption(parseInt(b.dataset.poses, 10));
+    });
+    $('btn-frame-random').addEventListener('click', () => {
+      const g = mountFrameGallery();
+      const pick = g ? g.random() : null;
+      if (pick) pickGalleryItem(pick);
+    });
 
     $('btn-mirror').addEventListener('click', () => { state.mirror = !state.mirror; updateMirrorUI(); });
     $('btn-switch-cam').addEventListener('click', switchCamera);
-    $('btn-overlay').addEventListener('click', () => { state.overlayOn = !state.overlayOn; updateOverlay(); updateControls(); });
     $('cam-placeholder').addEventListener('click', () => { if (!state.cameraReady) startCamera(); });
 
   // klik kotak di preview strip = pilih pose buat di-retake (pointer events biar jalan di mouse & sentuhan)
@@ -2372,48 +2272,11 @@ function galleryItem(rec, { big = false } = {}) {
     renderStripPreview();
   });
 
-    $('toggle-date').addEventListener('change', (ev) => {
+    $('toggle-date-frame').addEventListener('change', (ev) => {
       applyDateOn(!!ev.target.checked, { broadcast: true });
     });
 
-    // caption custom (disimpan di localStorage biar nggak hilang)
-    const capInput = $('input-caption');
-    if (capInput) {
-      const savedCap = storageGet('pb-caption');
-      if (savedCap) { capInput.value = savedCap.slice(0, 48); state.captionText = capInput.value; }
-      capInput.addEventListener('input', () => {
-        state.captionText = capInput.value.slice(0, 48);
-        storageSet('pb-caption', state.captionText);
-        renderStripPreview();
-      });
-    }
-
-    // opsi sesi
-    const selCountdown = $('sel-countdown');
-    if (selCountdown) {
-      const saved = parseInt(storageGet('pb-countdown') || '3', 10);
-      if ([3, 5, 7].includes(saved)) { state.countdownSec = saved; selCountdown.value = String(saved); }
-      selCountdown.addEventListener('change', () => { state.countdownSec = parseInt(selCountdown.value, 10) || 3; storageSet('pb-countdown', String(state.countdownSec)); });
-    }
-    const selBurst = $('sel-burst');
-    if (selBurst) {
-      const saved = parseInt(storageGet('pb-burst') || '1', 10);
-      if ([1, 3].includes(saved)) { state.burstCount = saved; selBurst.value = String(saved); }
-      selBurst.addEventListener('change', () => { state.burstCount = parseInt(selBurst.value, 10) || 1; storageSet('pb-burst', String(state.burstCount)); });
-    }
-    const tgIdeas = $('toggle-ideas');
-    if (tgIdeas) {
-      state.ideasOn = storageGet('pb-ideas') !== '0';
-      tgIdeas.checked = state.ideasOn;
-      tgIdeas.addEventListener('change', () => { state.ideasOn = !!tgIdeas.checked; storageSet('pb-ideas', state.ideasOn ? '1' : '0'); updateStageHint(); if (!state.ideasOn) hideIdea(); });
-    }
-    const tgSfx = $('toggle-sfx');
-    if (tgSfx) {
-      state.sfxOn = storageGet('pb-sfx') !== '0';
-      tgSfx.checked = state.sfxOn;
-      tgSfx.addEventListener('change', () => { state.sfxOn = !!tgSfx.checked; storageSet('pb-sfx', state.sfxOn ? '1' : '0'); });
-    }
-    const tgSoloBoth = $('toggle-solo-both');
+    const tgSoloBoth = $('toggle-solo-both-frame');
     if (tgSoloBoth) {
       state.soloBoth = storageGet('pb-solo-both') === '1';
       tgSoloBoth.checked = state.soloBoth;
@@ -2427,15 +2290,10 @@ function galleryItem(rec, { big = false } = {}) {
       });
     }
 
-    // tombol burst picker juga bisa pakai keyboard angka 1..5
     document.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Escape') {
-        if (!$('modal-templates').classList.contains('hidden')) { closeTemplatesModal(); return; }
-        if (!$('modal-gallery').classList.contains('hidden')) { closeGalleryModal(); return; }
+      if (ev.key === 'Escape' && state.view === 'frame') {
+        // Escape di halaman Pilih Frame nggak keluar room — cuma abaikan
       }
-      if (!state.burstPick) return;
-      if (/^[1-5]$/.test(ev.key)) { state.burstPick(parseInt(ev.key, 10) - 1); }
-      else if (ev.key === 'Escape') { cancelBurst(); }
     });
 
     // service worker buat PWA / offline shell (cuma di https atau localhost)
@@ -2468,9 +2326,8 @@ function galleryItem(rec, { big = false } = {}) {
 
     await reloadCustomFrames();
     state.activeFrame = defaultFrame();
+    state.poseOption = 4;
     await renderLobbyPreview();
-    // galeri strip (jangan blokir lobby kalau IndexedDB lambat)
-    renderGallery().catch(() => {});
 
     PB.Room.pingSupabase();
   }
