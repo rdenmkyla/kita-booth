@@ -610,75 +610,7 @@ body {
 .section-head h2 { font-size: 17px; }
 .section-head h3 { font-size: 15px; }
 
-.frame-picker {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 6px 4px 12px;
-  scroll-snap-type: x proximity;
-  scrollbar-width: thin;
-  scrollbar-color: #f2c6d5 transparent;
-  -webkit-overflow-scrolling: touch;
-}
-.frame-picker::-webkit-scrollbar { height: 7px; }
-.frame-picker::-webkit-scrollbar-thumb { background: #f2c6d5; border-radius: 99px; }
 
-.frame-card {
-  flex: 0 0 auto;
-  width: 86px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 6px 9px;
-  border: 2px solid transparent;
-  border-radius: 14px;
-  background: #fff8fa;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-  scroll-snap-align: start;
-  transition: transform 0.15s ease, border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
-  -webkit-tap-highlight-color: transparent;
-}
-.frame-card:hover { transform: translateY(-3px); }
-.frame-card.selected {
-  border-color: var(--pink);
-  background: #fff;
-  box-shadow: 0 8px 20px rgba(255, 92, 138, 0.25);
-}
-.frame-thumb {
-  display: block;
-  width: 72px;
-  height: auto;
-  border-radius: 7px;
-  background: #fff;
-  box-shadow: 0 4px 10px rgba(180, 100, 130, 0.24);
-}
-.frame-name {
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1.25;
-  text-align: center;
-  color: var(--ink);
-}
-.frame-badge {
-  display: block;
-  margin-top: 2px;
-  font-size: 9.5px;
-  font-weight: 700;
-  color: var(--pink-deep);
-}
-.frame-poses {
-  display: inline-block;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: #ffe9f0;
-  font-size: 9.5px;
-  font-weight: 700;
-  color: #b4456d;
-  letter-spacing: 0.02em;
-}
 
 .switch-row {
   display: flex;
@@ -693,21 +625,9 @@ body {
 }
 .switch-row input { width: 18px; height: 18px; accent-color: var(--pink); cursor: pointer; }
 
-.capture-row, .caption-row { margin-top: 10px; }
-.caption-row .field-label { margin-bottom: 5px; }
+
 .input-sm { padding: 9px 13px; font-size: 13px; border-radius: 12px; }
-.opt-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 7px 10px;
-  margin-top: 10px;
-  padding: 10px;
-  border-radius: 14px;
-  background: #fff;
-  border: 2px solid #f7e2e9;
-}
-.opt-item { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; font-weight: 700; color: var(--muted); min-width: 0; }
-.opt-item .select-input { padding: 7px 9px; font-size: 12.5px; border-radius: 10px; }
+
 .opt-check {
   display: flex; align-items: center; gap: 7px;
   font-size: 12px; font-weight: 700; color: var(--muted); cursor: pointer; user-select: none;
@@ -823,9 +743,12 @@ body {
   gap: 32px;
   align-items: start;
 }
-.framepage-list { padding: 26px 26px 22px; min-width: 0; }
-.framepage-preview { min-width: 0; }
+/* urutan DOM: preview dulu (buat HP), daftar kedua — desktop dibalik pakai order */
+.framepage-preview { order: 2; min-width: 0; }
+.framepage-list { order: 1; padding: 26px 26px 22px; min-width: 0; }
 .framepage-preview .preview-card { position: sticky; top: 16px; padding: 26px 24px 24px; }
+/* Bar Lanjut Foto nempel bawah — hanya tampil di HP (lihat media query di bawah) */
+.frame-stickybar { display: none; }
 .framepage-preview h2 { margin: 0 0 4px; font-size: 22px; color: #4a2a39; overflow-wrap: anywhere; }
 /* legend kolom A (kamu) / B (pasangan) — badge ASLI ada di dalam tiap kotak preview */
 .pv-labels {
@@ -871,11 +794,22 @@ body {
 
 @media (max-width: 940px) {
   .room-grid { grid-template-columns: minmax(0, 1fr); }
-  .framepage-grid { grid-template-columns: minmax(0, 1fr); }
-  .framepage-preview .preview-card { position: static; }
   .panel { flex-direction: column; }
   #strip-canvas { max-height: 60vh; }
   .strip-holder { min-height: 200px; }
+}
+
+/* desktop pendek (mis. 1366×768): preview mengecil supaya Lanjut Foto tetap terlihat */
+@media (max-height: 820px) and (min-width: 941px) {
+  .framepage-wrap { padding-top: 16px; padding-bottom: 40px; }
+  .framepage-head { margin: 4px 0 16px; }
+  .framepage-head h1 { font-size: 30px; }
+  .framepage-preview .preview-card { padding: 16px 18px 16px; }
+  #preview-strip-canvas { max-height: 42vh; }
+  .pv-labels { margin: 8px 0 4px; }
+  .framepage-list { padding: 18px 20px 16px; }
+  .template-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 12px; }
+  .tpl-thumb { max-width: 62px; }
 }
 
 @media (max-width: 860px) {
@@ -894,12 +828,59 @@ body {
   .lobby-wrap { padding-top: 34px; }
 }
 
+@media (max-width: 940px) {
+  /* HP/tablet: preview ringkas 3 pose di ATAS daftar (DOM sudah preview dulu),
+     Lanjut Foto nempel bawah layar dalam jangkauan jempol. */
+  .framepage-wrap { padding-bottom: 150px; }
+  .framepage-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .framepage-preview { order: 1; }
+  .framepage-list { order: 2; }
+  .framepage-preview .preview-card { position: static; padding: 16px 16px 14px; }
+  .framepage-preview h2 { font-size: 18px; }
+  .pv-labels { margin: 10px 0 6px; }
+  .pv-holder { padding: 4px 8px 6px; }
+  #preview-strip-canvas { max-height: 34vh; }
+  .pv-stage { max-width: 210px; margin: 0 auto; }
+  .framepage-list { padding: 18px 16px 16px; }
+  /* kategori: SATU baris geser menyamping + fade di tepi (bukan 3 baris makan tempat) */
+  .tpl-cats {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 6px 2px 10px;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+  }
+  .tpl-cats::-webkit-scrollbar { display: none; }
+  .tpl-cat { flex: 0 0 auto; scroll-snap-align: start; min-height: 40px; }
+  .template-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px; padding: 10px 2px 10px; }
+  /* bar bawah: satu tombol Lanjut Foto, selalu terlihat, tidak menutupi konten */
+  .frame-stickybar {
+    display: flex; align-items: center; gap: 12px;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+    padding: 12px 16px max(14px, env(safe-area-inset-bottom));
+    background: linear-gradient(to top, rgba(255,245,248,0.97) 70%, rgba(255,245,248,0.85));
+    border-top: 1px solid #f7d9e4;
+    box-shadow: 0 -8px 28px rgba(150, 80, 110, 0.16);
+  }
+  .frame-stickybar.hidden { display: none !important; }
+  .sticky-frame-name {
+    flex: 1 1 auto; min-width: 0;
+    font-size: 13px; font-weight: 700; color: #8a5a6e;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  #btn-to-photo-sticky { flex: 0 0 auto; white-space: nowrap; }
+  .toast { bottom: 92px; }
+  /* di HP tombol di dalam kartu preview tidak perlu dobel dengan sticky bar */
+  #btn-to-photo { display: none; }
+}
+
 @media (max-width: 700px) {
   .room-wrap { padding: 12px 12px 40px; }
-  .framepage-wrap { padding: 12px 12px 48px; }
-  .framepage-preview .preview-card { padding: 14px 14px 12px; }
-  #preview-strip-canvas { max-height: 46vh; }
-  .template-grid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+  .framepage-wrap { padding-left: 12px; padding-right: 12px; }
   .room-top { flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
   .brand-mini { order: -1; flex: 1 0 100%; text-align: center; font-size: 25px; margin: 0; }
   .room-code { margin-left: auto; }
@@ -910,11 +891,6 @@ body {
   .panel-card { padding: 16px 14px 14px; }
   .cam-tools .chip { font-size: 11.5px; padding: 7px 11px; }
   .pose-dots { padding-bottom: 5px; }
-  .toast { bottom: 16px; }
-  .saved-btns { justify-content: flex-start; }
-  .saved-item { flex-wrap: wrap; }
-  .saved-info { flex: 1 1 calc(100% - 50px); }
-  .saved-btns { width: 100%; padding-left: 42px; }
 }
 
 @media (max-width: 420px) {
@@ -932,7 +908,7 @@ body {
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { min-height: 100vh; min-height: 100dvh; }
 
-button, a, .chip, .frame-card, .tpl-card, .tpl-cat, .saved-item {
+button, a, .chip, .tpl-card, .tpl-cat {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
@@ -954,15 +930,7 @@ button, a, .chip, .frame-card, .tpl-card, .tpl-cat, .saved-item {
   to { opacity: 1; }
 }
 
-/* kartu frame di picker */
-.frame-card { transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.25s ease, background 0.2s ease; }
-.frame-card:active { transform: scale(0.95); }
-.frame-card.selected { animation: cardPop 0.32s cubic-bezier(0.22, 1, 0.36, 1); }
-@keyframes cardPop {
-  0% { transform: scale(0.94); }
-  60% { transform: scale(1.04); }
-  100% { transform: scale(1); }
-}
+
 
 /* strip preview berdenyut halus tiap ada foto baru */
 #strip-canvas.updated { animation: stripPop 0.55s cubic-bezier(0.22, 1, 0.36, 1); }
@@ -996,8 +964,6 @@ button, a, .chip, .frame-card, .tpl-card, .tpl-cat, .saved-item {
 
 /* scroll halus di daftar yang bisa di-scroll (halaman Pilih Frame sengaja TANPA contain —
    grid-nya ikut scroll halaman, bukan scroll internal) */
-.frame-picker, .saved-frames, .decor-stickers { overscroll-behavior: contain; }
-.frame-picker, .saved-frames, .decor-stickers { scroll-behavior: smooth; }
 .framepage-list .template-grid, .framepage-list .tpl-cats { overscroll-behavior: auto; }
 
 /* area aman iPhone/notch & HP layar lebar */
@@ -1013,10 +979,14 @@ button, a, .chip, .frame-card, .tpl-card, .tpl-cat, .saved-item {
 }
 .room-top { padding-top: env(safe-area-inset-top); }
 .toast { bottom: max(26px, env(safe-area-inset-bottom)); }
+/* di HP toast harus di ATAS sticky bar, bukan di belakangnya */
+@media (max-width: 940px) {
+  .toast { bottom: max(92px, calc(env(safe-area-inset-bottom) + 84px)); }
+}
 
 /* hover cuma di perangkat dengan mouse (biar nggak "nyangkut" di layar sentuh) */
 @media (hover: none) {
-  .frame-card:hover, .tpl-card:hover, .tpl-cat:hover, .btn:hover:not(:disabled), .chip:hover:not(:disabled), .saved-item:hover { transform: none; }
+  .tpl-card:hover, .tpl-cat:hover, .btn:hover:not(:disabled), .chip:hover:not(:disabled) { transform: none; }
   .btn.primary:hover:not(:disabled) { box-shadow: 0 10px 24px rgba(255, 79, 134, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.4); }
 }
 

@@ -55,7 +55,8 @@
       search: 'tpl-search', cats: 'tpl-cats', grid: 'tpl-grid', empty: 'tpl-empty', count: 'tpl-count'
     }, opts.ids || {});
     const st = { cat: 'all', q: '' };
-    const all = [...(opts.extra || []), ...F.TEMPLATES];
+    let extraItems = opts.extra || [];
+    let all = [...extraItems, ...F.TEMPLATES];
 
     container.innerHTML =
       '<div class="tpl-toolbar"><input id="' + ids.search + '" class="input input-sm tpl-search" type="search" placeholder="Cari template… (mis. bear, y2k, natal, valentine, pasangan)" autocomplete="off" aria-label="Cari template"></div>' +
@@ -70,7 +71,7 @@
 
     function renderCats() {
       elCats.innerHTML = '';
-      const cats = opts.extra && opts.extra.length
+      const cats = extraItems && extraItems.length
         ? [{ id: 'all', label: 'Semua' }, { id: 'builtin', label: '⭐ Bawaan' }].concat(F.TEMPLATE_CATS.filter((c) => c.id !== 'all'))
         : F.TEMPLATE_CATS;
       for (const c of cats) {
@@ -134,6 +135,14 @@
     render();
     return {
       refresh: render,
+      // Perbarui daftar bawaan/custom TANPA me-reset pencarian & kategori aktif.
+      // (Dulu refresh = remount -> semua filter balik ke "Semua" tiap klik template.)
+      setExtra(next) {
+        extraItems = next || [];
+        all = [...extraItems, ...F.TEMPLATES];
+        render();
+      },
+      getState: () => ({ cat: st.cat, q: st.q, searchValue: elSearch.value || '' }),
       random() {
         const pool = all.filter((t) => matches(t, st));
         const arr = pool.length ? pool : all;

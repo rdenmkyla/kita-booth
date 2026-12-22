@@ -313,22 +313,32 @@
   }
 
   function drawPlaceholder(ctx, slot, x, y, w, h, radius, u) {
+    // Kotak kosong HARUS terlihat batasnya di semua background terang
+    // (dulu putih 0.82 di atas putih = hilang). Isi krem lembut + garis putus lebih tegas,
+    // hati kecil di tengah. Ini cuma placeholder — foto asli tidak berubah sama sekali.
     const shape = slot.shape || 'round';
     const bw = Math.max(0, (slot.borderWidth || 0) * u);
     ctx.save();
     clipShape(ctx, shape, x, y, w, h, radius);
-    ctx.fillStyle = 'rgba(255,255,255,0.82)';
+    ctx.fillStyle = '#fff3f6';
     ctx.fill();
 
-    const inset = Math.max(3 * u, bw + 6 * u);
+    const inset = Math.max(4 * u, bw + 8 * u);
     ctx.save();
     clipShape(ctx, shape, x + inset, y + inset, w - inset * 2, h - inset * 2, Math.max(4 * u, radius - 6 * u));
     ctx.clip();
-    ctx.setLineDash([10 * u, 8 * u]);
-    ctx.lineWidth = Math.max(1, 3 * u);
-    ctx.strokeStyle = 'rgba(214,120,150,0.55)';
+    ctx.setLineDash([12 * u, 9 * u]);
+    ctx.lineWidth = Math.max(1.5, 4 * u);
+    ctx.strokeStyle = 'rgba(190,90,125,0.75)';
     ctx.strokeRect(x + inset - 2, y + inset - 2, w - inset * 2 + 4, h - inset * 2 + 4);
     ctx.restore();
+
+    // hati kecil di tengah biar langsung ketauan "kotaknya kosong, foto di sini"
+    const cx = x + w / 2, cy = y + h / 2;
+    const hs = Math.min(44 * u, w * 0.26);
+    U.heartPath(ctx, cx, cy - hs * 0.42, hs);
+    ctx.fillStyle = 'rgba(216,110,150,0.55)';
+    ctx.fill();
 
     // Penanda kolom di pojok kiri atas kotak: A = kamu (kiri), B = pasangan (kanan).
     // Berada DI DALAM kotak jadi langsung ketauan posisinya tanpa nebak-nebak.
@@ -532,6 +542,16 @@
     const shape = slot.shape || 'round';
     const radius = Math.max(0, (frame.radius ?? 22) * u);
     const bw = Math.max(2, (slot.borderWidth || 0) * u);
+
+    // area di luar kotak panduan = TIDAK masuk foto -> gelapkan sedikit biar jelas batasnya
+    // (pola crop-guide aplikasi kamera). Di HP kotak 3:4 hampir penuh, efeknya nyaris tak terasa.
+    ctx.save();
+    ctx.fillStyle = 'rgba(30,15,25,0.28)';
+    ctx.beginPath();
+    ctx.rect(0, 0, W, H);
+    ctx.rect(x, y, w, h);
+    ctx.fill('evenodd');
+    ctx.restore();
 
     ctx.save();
     // garis luar: bayangan gelap + putih + warna bingkai

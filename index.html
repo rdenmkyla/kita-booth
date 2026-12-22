@@ -54,7 +54,7 @@
         </div>
       </div>
 
-      <footer class="footer">Dibuat buat kalian berdua · jalan di browser, tanpa server sendiri</footer>
+      <footer class="footer">Dibuat buat kalian berdua 💕 · foto cuma jadi strip di perangkatmu, nggak disimpan di mana-mana</footer>
     </div>
   </section>
 
@@ -78,21 +78,8 @@
       </div>
 
       <div class="framepage-grid">
-        <!-- Daftar semua frame -->
-        <section class="framepage-list card">
-          <div class="section-head">
-            <h2>Semua Frame <span id="frame-count" class="tpl-count"></span></h2>
-            <button id="btn-frame-random" class="btn tiny secondary" type="button" title="Pilih frame acak">🎲 Acak</button>
-          </div>
-          <div id="frame-picker-page"></div>
-          <label class="switch-row compact">
-            <input type="checkbox" id="toggle-date-frame" checked>
-            <span>Stempel tanggal</span>
-          </label>
-          <label class="opt-check solo-only hidden" id="solo-both-row-frame"><input type="checkbox" id="toggle-solo-both-frame"><span>Isi kolom B juga (solo)</span></label>
-        </section>
-
-        <!-- Preview -->
+        <!-- Preview terpilih — di HP ini pindah ke ATAS daftar (order CSS),
+             biar frame yang dipilih selalu kelihatan tanpa scroll jauh. -->
         <aside class="framepage-preview">
           <div class="card preview-card">
             <h2 id="pv-name">—</h2>
@@ -114,6 +101,27 @@
             <p id="pv-wait" class="hint center hidden">Tunggu pasangan masuk dulu ya…</p>
           </div>
         </aside>
+
+        <!-- Daftar semua frame -->
+        <section class="framepage-list card">
+          <div class="section-head">
+            <h2>Semua Frame <span id="frame-count" class="tpl-count"></span></h2>
+            <button id="btn-frame-random" class="btn tiny secondary" type="button" title="Pilih frame acak">🎲 Acak</button>
+          </div>
+          <div id="frame-picker-page"></div>
+          <label class="switch-row compact">
+            <input type="checkbox" id="toggle-date-frame" checked>
+            <span>Stempel tanggal</span>
+          </label>
+          <label class="opt-check solo-only hidden" id="solo-both-row-frame"><input type="checkbox" id="toggle-solo-both-frame"><span>Isi kolom B juga (solo)</span></label>
+        </section>
+      </div>
+
+      <!-- Bar bawah HP: SATU tombol Lanjut Foto yang sama, diposisikan ulang.
+           Selalu dalam jangkauan jempol walau daftar frame sangat panjang. -->
+      <div id="frame-stickybar" class="frame-stickybar hidden">
+        <span id="sticky-frame-name" class="sticky-frame-name">—</span>
+        <button id="btn-to-photo-sticky" class="btn primary" type="button" disabled>Lanjut Foto · 3 Pose →</button>
       </div>
     </div>
   </section>

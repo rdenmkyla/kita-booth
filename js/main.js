@@ -147,40 +147,24 @@
     return slots.find((s) => s.who === side && s.pose === pose) || overlaySlot();
   }
 
-  // overlay panduan frame di atas video kamera — harus SELALU muat penuh di dalam
-  // cam-frame (rasio area foto yang terlihat). Bug lama: di desktop cam-frame 4:3,
-  // tapi overlay dihitung 3:4 mentah -> tingginya melebihi frame & atasnya kepotong.
+  // Overlay panduan kamera = persis area foto yang diambil capture (crop tengah 3:4
+  // di PB.Camera.drawCapture). Pola crop-guide aplikasi kamera: kotak 3:4 terbesar yang
+  // muat di tengah cam-frame, selalu di tengah — di desktop maupun HP.
+  //   ow = min(fw, fh * 3/4), oh = ow * 4/3
+  // Di luar kotak itu TIDAK masuk foto (drawLiveOverlay menggelapkannya).
   function layoutOverlayCanvas() {
     const camFrame = $('cam-frame');
-    const camVideo = $('camera-video');
     const canvas = $('cam-overlay');
-    if (!camFrame || !camVideo || !canvas) return;
+    if (!camFrame || !canvas) return;
     const fw = camFrame.clientWidth, fh = camFrame.clientHeight;
     if (!fw || !fh) return;
-    const vr = camVideo.videoWidth && camVideo.videoHeight ? camVideo.videoWidth / camVideo.videoHeight : 4 / 3;
-    // video object-fit: cover di dalam cam-frame -> seberapa besar video digambar & bagian mana yang terlihat.
-    // cover: skala = max(fw/vw, fh/vh); area terlihat = fw×fh dari video yang sudah diskala.
-    let visW, visH;
-    if (vr >= fw / fh) {
-      // video lebih lebar dari frame: tinggi penuh terlihat, samping kepotong
-      visH = fh; visW = fh * vr;
-    } else {
-      // video lebih sempit (portrait di frame landscape): lebar penuh terlihat, atas-bawah kepotong.
-      // Yang TERLIHAT di layar tetap fw×fh — itulah kotak panduannya.
-      visW = fw; visH = fh;
-    }
-    // Kotak panduan TIDAK PERNAH lebih besar dari area terlihat (fw×fh).
-    // Kalau area terlihat lebih tinggi dari 3:4, persempit lebarnya biar tetap 3:4 & muat penuh.
-    const R = 3 / 4;
-    let ow = visW, oh = visH;
-    if (oh * R > ow) { ow = oh * R; }
-    if (ow / oh < R) { /* area terlihat lebih lebar dari 3:4: kotak = area terlihat */ }
-    const cw = Math.max(1, Math.round(ow)), ch = Math.max(1, Math.round(oh));
-    if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
-    canvas.style.width = cw + 'px';
-    canvas.style.height = ch + 'px';
-    canvas.style.left = Math.round((fw - cw) / 2) + 'px';
-    canvas.style.top = Math.round((fh - ch) / 2) + 'px';
+    const ow = Math.floor(Math.min(fw, fh * (3 / 4)));
+    const oh = Math.floor(ow * (4 / 3));
+    if (canvas.width !== ow || canvas.height !== oh) { canvas.width = ow; canvas.height = oh; }
+    canvas.style.width = ow + 'px';
+    canvas.style.height = oh + 'px';
+    canvas.style.left = Math.round((fw - ow) / 2) + 'px';
+    canvas.style.top = Math.round((fh - oh) / 2) + 'px';
   }
 
   function updateOverlay() {
@@ -237,13 +221,13 @@
     const note = $('config-note');
     if (!note) return;
     if (state.forceLocal) {
-      note.textContent = 'Mode lokal aktif (?local=1): room cuma jalan di 2 tab browser yang sama.';
+      note.textContent = 'Mode coba di perangkat ini saja: room cuma nyambung antar 2 tab browser yang sama.';
       note.className = 'hint warn';
     } else if (ready) {
-      note.textContent = 'Room online siap ✨ — foto dikirim langsung lewat Supabase Realtime, nggak disimpan di server.';
+      note.textContent = 'Room online siap ✨ — berdua bisa foto dari tempat berbeda. Foto nggak disimpan, langsung jadi strip buat diunduh.';
       note.className = 'hint ok';
     } else {
-      note.textContent = 'Room online belum aktif (Supabase belum diatur di js/config.js). Tombol Buat/Gabung sekarang jalan dalam Mode lokal: cuma bisa 2 tab di browser yang sama. Mode Solo selalu bisa.';
+      note.textContent = 'Sekarang room jalan di perangkat ini saja (2 tab browser yang sama). Mode Solo selalu bisa dipakai.';
       note.className = 'hint warn';
     }
   }
@@ -267,7 +251,7 @@
     const btnSolo = $('btn-solo');
     if (!btnCreate) return;
     [btnCreate, btnJoin, btnSolo].forEach((b) => { if (b) b.disabled = !!busy; });
-    btnCreate.textContent = busy === 'create' ? 'Membuat room…' : 'Buat Room';
+    btnCreate.textContent = busy === 'create' ? 'Membuat room… 📷' : 'Buat Room 📷';
     btnJoin.textContent = busy === 'join' ? 'Gabung…' : 'Gabung';
   }
 
@@ -322,12 +306,23 @@
     if (codeWrap) codeWrap.classList.toggle('hidden', state.mode !== 'room' || !state.room);
     if (codeText && state.room) codeText.textContent = U.formatCode(state.room.code);
     const ready = state.mode === 'solo' || (state.mode === 'room' && !!state.partner);
+    const toPhotoText = ready
+      ? `Lanjut Foto · ${currentPoseCount()} Pose →`
+      : 'Menunggu pasangan…';
     if (btn) {
       btn.disabled = !ready || state.phase === 'running';
-      btn.textContent = ready
-        ? `Lanjut Foto · ${currentPoseCount()} Pose →`
-        : 'Menunggu pasangan…';
+      btn.textContent = toPhotoText;
     }
+    // Bar bawah HP: tombol yang sama, cuma diposisikan ulang (bukan CTA kedua)
+    const stickyBtn = $('btn-to-photo-sticky');
+    const stickyName = $('sticky-frame-name');
+    const stickyBar = $('frame-stickybar');
+    if (stickyBtn) {
+      stickyBtn.disabled = !ready || state.phase === 'running';
+      stickyBtn.textContent = toPhotoText;
+    }
+    if (stickyName && state.activeFrame) stickyName.textContent = state.activeFrame.name;
+    if (stickyBar) stickyBar.classList.toggle('hidden', state.view !== 'frame' || state.mode == null);
     if (waitEl) waitEl.classList.toggle('hidden', ready);
     if (pvWait) pvWait.classList.toggle('hidden', ready);
     const nameEl = $('stage-frame-name');
@@ -398,11 +393,11 @@
     console.warn('[kita-booth] room error:', err);
     const code = err && err.code;
     if (code === 'not-found') {
-      U.toast('Room nggak ketemu. Pastikan pembuat room udah buka room dan kodenya benar.', 'error', 4600);
+      U.toast('Room nggak ketemu. Pastikan pembuat room masih membuka room-nya dan kodenya benar ya.', 'error', 4600);
     } else if (code === 'connect-timeout' || code === 'connect-failed') {
-      U.toast('Gagal nyambung ke layanan room.\nKalau proyek Supabase gratis lagi di-pause (setelah 7 hari sepi): buka dashboard.supabase.com → pilih proyek → Resume project, lalu coba lagi.', 'error', 8500);
+      U.toast('Layanan room lagi tidak bisa dihubungi. Coba lagi sebentar ya — kalau masih gagal, muat ulang halaman lalu coba lagi.', 'error', 6000);
     } else if (code === 'no-config') {
-      U.toast('Supabase belum diatur di js/config.js.', 'error', 4000);
+      U.toast('Room online belum siap di perangkat ini. Coba Mode Solo dulu ya.', 'error', 4000);
     } else {
       U.toast('Gagal membuka room: ' + (err && err.message ? err.message : err), 'error', 5000);
     }
@@ -511,6 +506,9 @@
   async function leaveRoom() {
     if (state.phase === 'running') {
       if (!confirm('Sesi masih jalan. Yakin mau keluar? Foto yang belum diunduh bakal hilang.')) return;
+    } else if (hasAnyPhoto() && !state.stripDownloaded) {
+      // sesi sudah selesai tapi strip belum pernah diunduh/dibagikan — jangan hilang diam-diam
+      if (!confirm('Stripnya belum diunduh nih. Kalau keluar sekarang, foto sesi ini hilang.\nYakin keluar tetap?')) return;
     }
     state.cancelFlag = true;
     if (state.room && state.role === 'host' && state.sessionId) {
@@ -761,7 +759,7 @@
   // sama persis posisinya dengan placeholder & overlay kamera, jadi langsung ketauan
   // kolom kiri = kamu (A), kanan = pasangan (B).
   function previewShots(frame) {
-    const dummyUri = (hue, slot) => {
+    const dummyUri = (hue) => {
       const c = document.createElement('canvas');
       c.width = 360; c.height = 480;
       const x = c.getContext('2d');
@@ -776,8 +774,8 @@
       x.beginPath(); x.arc(255, 330, 20, 0, Math.PI * 2); x.fill();
       x.font = '700 92px Quicksand, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
       x.fillStyle = 'rgba(255,255,255,0.92)';
-      x.fillText('📸', 180, 240);
-      if (PB.Strip.drawSlotBadge) PB.Strip.drawSlotBadge(x, slot, 10, 10, 360 / 1080, true, { big: true });
+      // jangan andalkan emoji di sini: font emoji bisa belum siap -> render throw -> preview kosong diam-diam
+      x.fillText('♪', 180, 240);
       return c.toDataURL('image/jpeg', 0.82);
     };
     const slots = frame && Array.isArray(frame.slots) ? frame.slots : [];
@@ -785,7 +783,7 @@
     const out = { a: [], b: [] };
     for (const s of slots) {
       const key = s.who + ':' + s.pose;
-      if (!cache.has(key)) cache.set(key, dummyUri((s.pose * 47 + (s.who === 'b' ? 160 : 330)) % 360, s));
+      if (!cache.has(key)) cache.set(key, dummyUri((s.pose * 47 + (s.who === 'b' ? 160 : 330)) % 360));
       if (!out[s.who]) out[s.who] = [];
       out[s.who][s.pose] = cache.get(key);
     }
@@ -854,13 +852,14 @@
   }
 
   function refreshFrameGallery() {
-    // extra (bawaan + custom lama) bisa berubah; mount ulang simpelnya dengan refresh
-    const wrap = $('frame-picker-page');
-    if (!wrap) return;
-    wrap.innerHTML = '';
-    frameGalleryMounted = false;
-    frameGallery = null;
-    mountFrameGallery();
+    // Perbarui daftar bawaan/custom TANPA remount — pencarian, kategori aktif,
+    // dan posisi scroll halaman tidak boleh reset hanya karena klik template.
+    if (!frameGalleryMounted || !frameGallery || !frameGallery.setExtra) {
+      mountFrameGallery();
+      markSelectedInGallery();
+      return;
+    }
+    frameGallery.setExtra(galleryItems());
     markSelectedInGallery();
   }
 
@@ -941,7 +940,13 @@
           dateOn: state.dateOn,
           caption: frame.caption
         });
-      } catch (e) { /* diam */ }
+      } catch (e) {
+        // jangan diam: preview kosong adalah bug yang harus ketauan di console
+        console.warn('[kita-booth] render preview gagal:', e);
+        try {
+          await PB.Strip.render(canvas, frame, { a: [], b: [] }, { dateOn: state.dateOn, caption: frame.caption });
+        } catch (e2) { console.warn('[kita-booth] render preview retry gagal:', e2); }
+      }
     }
     if (seq !== state.previewSeq) return;
     layoutPreviewBadges(frame);
@@ -1180,9 +1185,9 @@
         await sleep(300);
       }
       if (state.outgoingTransfer === transferId && statusEl()) {
-        statusEl().textContent = 'Gagal kirim otomatis — ekspor .pbframe lalu kirim manual ke pasangan.';
+        statusEl().textContent = 'Frame belum terkirim ke pasangan — pilih frame yang sama di sana ya.';
       }
-      U.toast('Frame custom gagal terkirim otomatis. Ekspor .pbframe dari editor lalu kirim ke pasangan buat di-import.', 'info', 5200);
+      U.toast('Frame belum terkirim otomatis ke pasangan. Minta pasangan membuka Pilihan Frame yang sama ya.', 'info', 5200);
     } catch (err) {
       console.error('[kita-booth] sendCustomFrame:', err);
       if (statusEl()) statusEl().textContent = 'Gagal mengirim frame custom: ' + (err.message || err);
@@ -1664,6 +1669,7 @@
       const tmp = await renderStripToCanvas();
       const blob = await U.canvasToBlob(tmp, 'image/png');
       U.downloadBlob(blob, stripFilename());
+      state.stripDownloaded = true;
       U.toast('Strip PNG terunduh 🎉', 'success', 2400);
     } catch (err) {
       console.error('[kita-booth] download:', err);
@@ -1685,6 +1691,7 @@
       if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
           await navigator.share({ files: [file], title: 'kita·booth', text: 'Strip foto kita 💕' });
+          state.stripDownloaded = true;
           U.toast('Strip dibagikan 🎉', 'success', 2200);
           return;
         } catch (err) {
@@ -1693,6 +1700,7 @@
         }
       }
       U.downloadBlob(blob, filename);
+      state.stripDownloaded = true;
       U.toast('Browser ini belum support share langsung — PNG diunduh. Di HP, simpan ke Galeri dari folder Unduhan ya.', 'info', 4200);
     } catch (err) {
       console.error('[kita-booth] share:', err);
@@ -2157,7 +2165,20 @@
       }
     });
     codeInput.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') joinRoom(); });
-    $('input-name').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') createRoom(); });
+    // Enter di kolom nama: kalau ada kode room (ketik sendiri ATAU dari link undangan ?room=)
+    // berarti niatnya GABUNG — jangan pernah diam-diam membuat room baru.
+    $('input-name').addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Enter') return;
+      const typed = U.normalizeCode(codeInput.value || '');
+      const invited = readInviteParam();
+      if (typed.length === 8 || invited) { joinRoom(); return; }
+      if (typed.length > 0) {
+        U.toast('Lengkapi kode room dulu ya — harus 8 karakter, contoh: ABCD-2345', 'info', 3000);
+        codeInput.focus();
+        return;
+      }
+      createRoom();
+    });
 
     $('btn-leave').addEventListener('click', leaveRoom);
     $('btn-leave-frame').addEventListener('click', leaveRoom);
@@ -2194,12 +2215,15 @@
       state.retakeSel = null;
       showFramePage();
     });
-    $('btn-to-photo').addEventListener('click', () => {
+    const goToPhoto = () => {
       if (state.mode === 'room' && !state.partner) { U.toast('Tunggu pasangan masuk dulu ya.', 'info', 2600); return; }
       showPhotoPage();
       renderStripPreview();
       updateControls();
-    });
+    };
+    $('btn-to-photo').addEventListener('click', goToPhoto);
+    const stickyBtn = $('btn-to-photo-sticky');
+    if (stickyBtn) stickyBtn.addEventListener('click', goToPhoto);
     $('btn-frame-random').addEventListener('click', () => {
       const g = mountFrameGallery();
       const pick = g ? g.random() : null;
