@@ -4,15 +4,27 @@
  * Klik kartu → manggil opts.onPick(tpl).
  *
  * opts.extra: daftar item tambahan di luar PB.Frames.TEMPLATES
- *   [{ id, name, cat, poses, frame }] — dipakai buat 4 frame bawaan (cat 'builtin')
+ *   [{ id, name, cat, poses, frame }] — dipakai buat frame bawaan (cat 'builtin')
  *   supaya muncul di galeri yang sama sebagai kategori "Bawaan".
+ * opts.getFrame(item): (opsional) bangun frame buat thumbnail sesuai mode saat ini
+ *   (pasangan 2 kolom vs solo 1 kolom tanpa B).
+ * opts.cacheKey(item): (opsional) pembeda cache thumbnail (mis. 'pair' / 'solo').
  */
 (function () {
   'use strict';
 
   const PB = window.PB;
   const F = PB.Frames;
-  const thumbCache = new Map(); // id -> dataURL thumbnail
+  const thumbCache = new Map(); // cacheKey + id -> dataURL thumbnail
+
+  // Kunci unik tiap item galeri. id saja TIDAK cukup: frame bawaan & template bisa
+  // punya id sama (dulu 'y2k' & 'korean' ada di dua-duanya → dua kartu ikut ke-highlight).
+  function keyOf(t) {
+    if (!t) return '';
+    if (t.builtin) return 'builtin:' + t.id;
+    if (t.frame) return 'custom:' + t.id;
+    return 'tpl:' + t.id;
+  }
 
   function matches(tpl, st) {
     if (st.cat !== 'all' && tpl.cat !== st.cat) return false;
@@ -25,29 +37,31 @@
     return q.split(/\s+/).every((w) => hay.includes(w));
   }
 
-  function fillThumb(canvas, tpl) {
-    const cached = thumbCache.get(tpl.id);
+  function fillThumb(canvas, tpl, opts) {
+    const modeKey = opts.cacheKey ? opts.cacheKey(tpl) : '';
+    const ck = modeKey + '|' + tpl.id;
+    const cached = thumbCache.get(ck);
     if (cached) {
       const img = new Image();
       img.src = cached;
       img.alt = tpl.name;
       img.className = 'tpl-thumb';
+      img.decoding = 'async';
       canvas.replaceWith(img);
       return;
     }
     try {
-      const frame = tpl.frame || F.buildTemplateFrame(tpl);
-      PB.Strip.render(canvas, frame, { a: [], b: [] }, { dateOn: false }).then(() => {
-        try { thumbCache.set(tpl.id, canvas.toDataURL('image/png')); } catch (e) { /* diam */ }
+      const frame = (opts.getFrame && opts.getFrame(tpl)) || tpl.frame || F.buildTemplateFrame(tpl);
+      // noBadge: thumbnail polos tanpa badge A1/B1 kecil — badge besar & jelas ada di preview
+      PB.Strip.render(canvas, frame, { a: [], b: [] }, { dateOn: false, noBadge: true }).then(() => {
+        try { thumbCache.set(ck, canvas.toDataURL('image/png')); } catch (e) { /* diam */ }
       }).catch(() => {});
     } catch (e) { /* diam */ }
   }
 
   /**
    * @param {HTMLElement} container
-   * @param {{ ids?: object, extra?: Array, onPick?: (item) => void }} opts
-   *   onPick menerima item galeri: untuk template biasa { id, name, cat, poses },
-   *   untuk frame bawaan ditambah { builtin: true, frame }.
+   * @param {{ ids?: object, extra?: Array, getFrame?: (item) => object, cacheKey?: (item) => string, onPick?: (item) => void }} opts
    */
   function mount(container, opts = {}) {
     if (!container) return null;
@@ -99,19 +113,17 @@
         btn.type = 'button';
         btn.className = 'tpl-card';
         btn.dataset.template = tpl.id;
-        btn.title = 'Pakai template ' + tpl.name + ' (3 pose)';
+        btn.dataset.key = keyOf(tpl);
+        btn.title = 'Pakai ' + tpl.name;
         const c = document.createElement('canvas');
         c.width = 108; c.height = 270; // rasio strip asli 1080×2700 (2:5) — jangan diganti, thumbnail jadi gepeng
         c.className = 'tpl-thumb';
         const nm = document.createElement('span');
         nm.className = 'tpl-name';
         nm.textContent = tpl.name;
-        const poseEl = document.createElement('span');
-        poseEl.className = 'tpl-poses';
-        poseEl.textContent = '3 pose';
-        btn.append(c, nm, poseEl);
+        btn.append(c, nm);
         elGrid.appendChild(btn);
-        fillThumb(c, tpl);
+        fillThumb(c, tpl, opts);
       }
     }
 
@@ -128,7 +140,7 @@
     elGrid.addEventListener('click', (ev) => {
       const b = ev.target.closest('[data-template]');
       if (!b) return;
-      const tpl = all.find((t) => t.id === b.dataset.template);
+      const tpl = all.find((t) => keyOf(t) === b.dataset.key);
       if (tpl && opts.onPick) opts.onPick(tpl);
     });
 
@@ -151,5 +163,5 @@
     };
   }
 
-  PB.TemplateGallery = { mount };
+  PB.TemplateGallery = { mount, keyOf };
 })();

@@ -57,9 +57,7 @@
     pickerSeq: 0,
     previewSeq: 0,
     frameGallery: null,
-    forceLocal: new URLSearchParams(location.search).has('local'),
-    soloBoth: false,
-    soloBothStep: 'a'
+    forceLocal: new URLSearchParams(location.search).has('local')
   };
 
   /* ============================================================
@@ -78,25 +76,14 @@
     const b = slots.filter((s) => s.who === 'b').length;
     return a === 0 && b > 0 ? 'b' : 'a';
   }
-  // solo "dua kolom": satu orang motret semua kotak (A lalu B tiap pose)
-  function soloBothActive() {
-    if (state.mode !== 'solo' || !state.soloBoth) return false;
-    const slots = activeSlots();
-    return slots.some((s) => s.who === 'a') && slots.some((s) => s.who === 'b');
-  }
   const mySide = () => (state.mode === 'solo' ? soloSide() : state.side);
-  // di mode online, host selalu motret kotak A dan tamu selalu motret kotak B
-  const retakeShooter = (who) => (state.mode === 'solo' ? (soloBothActive() ? who : soloSide()) : who);
+  // di mode online, host selalu motret kotak A dan tamu selalu motret kotak B;
+  // di mode solo, kamu motret kolom A (satu-satunya kolom).
+  const retakeShooter = (who) => (state.mode === 'solo' ? soloSide() : who);
   function poseDone(i) {
     const slots = activeSlots();
     if (!slots.some((s) => s.pose === i)) return false;
     if (state.mode === 'solo') {
-      if (soloBothActive()) {
-        const needA = slots.some((s) => s.who === 'a' && s.pose === i);
-        const needB = slots.some((s) => s.who === 'b' && s.pose === i);
-        return (!needA || !!state.shots.a[i]) && (!needB || !!state.shots.b[i]);
-      }
-      // solo biasa cuma motret satu sisi; sisi lain boleh tetap kosong
       const side = soloSide();
       return sideHasPose(side, i) ? !!state.shots[side][i] : true;
     }
@@ -138,15 +125,6 @@
     return slots[0];
   }
 
-  // Kotak yang sedang dituju overlay saat solo dua kolom: urutan A1, B1, A2, B2, ...
-  function soloOverlaySlot() {
-    const slots = activeSlots();
-    const pose = state.poseIndex >= 0 ? state.poseIndex : 0;
-    const both = state.soloBothStep === 'b' && slots.some((s) => s.who === 'b' && s.pose === pose);
-    const side = both ? 'b' : (slots.some((s) => s.who === 'a' && s.pose === pose) ? 'a' : soloSide());
-    return slots.find((s) => s.who === side && s.pose === pose) || overlaySlot();
-  }
-
   // Overlay panduan kamera = persis area foto yang diambil capture (crop tengah 3:4
   // di PB.Camera.drawCapture). Pola crop-guide aplikasi kamera: kotak 3:4 terbesar yang
   // muat di tengah cam-frame, selalu di tengah — di desktop maupun HP.
@@ -176,7 +154,7 @@
     if (!on) return;
     try {
       layoutOverlayCanvas();
-      PB.Strip.drawLiveOverlay(canvas, state.activeFrame, soloBothActive() ? soloOverlaySlot() : overlaySlot());
+      PB.Strip.drawLiveOverlay(canvas, state.activeFrame, overlaySlot());
     } catch (e) { /* diam */ }
   }
 
@@ -255,12 +233,44 @@
     btnJoin.textContent = busy === 'join' ? 'Gabung…' : 'Gabung';
   }
 
-  async function renderLobbyPreview() {
-    const canvas = $('lobby-preview-canvas');
-    if (!canvas) return;
-    try {
-      await PB.Strip.render(canvas, frameForPoses(defaultFrame()), emptyShots(), { dateOn: true });
-    } catch (e) { /* diam */ }
+  // Latar hati melayang di halaman awal (dekoratif, cuma di lobby).
+  // Elemen & animasinya CSS; di sini cuma diisi hati SVG dengan posisi/kecepatan beda-beda.
+  function initHearts() {
+    const bg = document.querySelector('#view-lobby .hearts-bg');
+    if (!bg || bg.childElementCount) return;
+    const hearts = [
+      { x: 4, s: 20, d: 15, delay: -2, dx: 28, c: '#ffb3c9', o: .55 },
+      { x: 10, s: 34, d: 19, delay: -11, dx: -34, c: '#ff9fbd', o: .42 },
+      { x: 17, s: 14, d: 13, delay: -6, dx: 22, c: '#d9c2ff', o: .6 },
+      { x: 24, s: 26, d: 17, delay: -14, dx: -26, c: '#ffc4d8', o: .5 },
+      { x: 31, s: 16, d: 12, delay: -3, dx: 30, c: '#ff8fb0', o: .38 },
+      { x: 39, s: 40, d: 22, delay: -17, dx: 36, c: '#ffd0e0', o: .5 },
+      { x: 46, s: 18, d: 14, delay: -9, dx: -24, c: '#ffb3c9', o: .55 },
+      { x: 53, s: 28, d: 18, delay: -1, dx: 32, c: '#e4d4ff', o: .5 },
+      { x: 60, s: 15, d: 12, delay: -7, dx: -20, c: '#ff9fbd', o: .5 },
+      { x: 67, s: 36, d: 20, delay: -13, dx: 40, c: '#ffbcd2', o: .45 },
+      { x: 74, s: 20, d: 15, delay: -5, dx: -28, c: '#d9c2ff', o: .55 },
+      { x: 81, s: 30, d: 17, delay: -16, dx: 30, c: '#ffc4d8', o: .5 },
+      { x: 88, s: 16, d: 13, delay: -8, dx: -22, c: '#ff8fb0', o: .45 },
+      { x: 94, s: 26, d: 19, delay: -12, dx: -32, c: '#ffb3c9', o: .5 },
+      { x: 14, s: 24, d: 21, delay: -19, dx: 34, c: '#ffd0e0', o: .42 },
+      { x: 71, s: 14, d: 11, delay: -4, dx: 24, c: '#ffe0ea', o: .7 }
+    ];
+    const svg = '<svg viewBox="0 0 32 29.6" aria-hidden="true" focusable="false"><path fill="currentColor" d="M23.6,0c-3.4,0-6.3,2.7-7.6,5.6C14.7,2.7,11.8,0,8.4,0C3.8,0,0,3.8,0,8.4c0,9.4,9.5,11.9,16,21.2c6.1-9.3,16-12.1,16-21.2C32,3.8,28.2,0,23.6,0z"/></svg>';
+    for (const h of hearts) {
+      const w = document.createElement('span');
+      w.className = 'heart-float';
+      w.style.setProperty('--x', h.x + '%');
+      w.style.setProperty('--s', h.s + 'px');
+      w.style.setProperty('--d', h.d + 's');
+      w.style.setProperty('--delay', h.delay + 's');
+      w.style.setProperty('--dx', h.dx + 'px');
+      w.style.setProperty('--sway', (2 + (h.s % 5) * 0.25).toFixed(2) + 's');
+      w.style.setProperty('--c', h.c);
+      w.style.setProperty('--o', String(h.o));
+      w.innerHTML = svg;
+      bg.appendChild(w);
+    }
   }
 
   /* ============================================================
@@ -306,9 +316,7 @@
     if (codeWrap) codeWrap.classList.toggle('hidden', state.mode !== 'room' || !state.room);
     if (codeText && state.room) codeText.textContent = U.formatCode(state.room.code);
     const ready = state.mode === 'solo' || (state.mode === 'room' && !!state.partner);
-    const toPhotoText = ready
-      ? `Lanjut Foto · ${currentPoseCount()} Pose →`
-      : 'Menunggu pasangan…';
+    const toPhotoText = ready ? 'Lanjut Foto →' : 'Menunggu pasangan…';
     if (btn) {
       btn.disabled = !ready || state.phase === 'running';
       btn.textContent = toPhotoText;
@@ -326,9 +334,7 @@
     if (waitEl) waitEl.classList.toggle('hidden', ready);
     if (pvWait) pvWait.classList.toggle('hidden', ready);
     const nameEl = $('stage-frame-name');
-    if (nameEl && state.activeFrame) nameEl.textContent = state.activeFrame.name + ' · ' + currentPoseCount() + ' pose';
-    const soloRow = $('solo-both-row-frame');
-    if (soloRow) soloRow.classList.toggle('hidden', state.mode !== 'solo');
+    if (nameEl && state.activeFrame) nameEl.textContent = state.activeFrame.name;
   }
 
   async function createRoom() {
@@ -419,6 +425,7 @@
     state.phase = 'idle';
     state.sessionId = null;
     state.cancelFlag = false;
+    state.stripDownloaded = false;
     state.poseIndex = -1;
     state.poseRunning = null;
     state.sessionPoses = 0;
@@ -426,7 +433,6 @@
     state.retakeSel = null;
     state.retakeMode = false;
     state.retakeId = null;
-    state.soloBothStep = 'a';
     state.poseOption = FIXED_POSES;
     state.runtimeFrames.clear();
     state.incomingTransfers.clear();
@@ -450,18 +456,12 @@
       if (txt) txt.textContent = U.formatCode(code);
     }
 
-    // kalau tadi di lobby kamu sempat simpan & pilih frame custom, pakai itu (dinormalisasi ke 3 pose)
+    // kalau tadi sempat pilih frame, pakai itu; sesuaikan sama mode (pasangan 2 kolom / solo 1 kolom)
     const preferred = state.preferredFrameId ? state.customFrames.find((f) => f.id === state.preferredFrameId) : null;
-    state.activeFrame = frameForPoses(preferred || defaultFrame());
+    state.activeFrame = modeFrame(preferred || defaultFrame());
     state.poseOption = FIXED_POSES;
     const dateToggle = $('toggle-date-frame');
     if (dateToggle) dateToggle.checked = state.dateOn;
-    const soloBothRow = $('solo-both-row-frame');
-    if (soloBothRow) soloBothRow.classList.toggle('hidden', mode !== 'solo');
-    if (state.mode === 'solo' && soloBothRow) {
-      const tb = $('toggle-solo-both-frame');
-      if (tb) tb.checked = !!state.soloBoth;
-    }
     setFrameStatus('');
 
     // pasang listener room (setelah state siap); abaikan event dari room lama yang sudah ditinggal
@@ -486,10 +486,9 @@
     updateStageHint();
     updateDots();
     updateControls();
-    mountFrameGallery();
+    refreshFrameGallery(); // render ulang thumbnail sesuai mode (pasangan / solo) + tandai pilihan
     renderFramePreview();
     updateFramePageControls();
-    markSelectedInGallery();
     await renderStripPreview();
 
     // kalau host dan pasangan ternyata sudah masuk duluan
@@ -544,7 +543,7 @@
     state.shots = emptyShots();
     state.poseIndex = -1;
     state.poseOption = FIXED_POSES;
-    state.activeFrame = frameForPoses(defaultFrame());
+    state.activeFrame = modeFrame(defaultFrame());
     setFrameStatus('');
     setBusy(false);
     PB.Camera.stop();
@@ -553,7 +552,6 @@
 
     showView('lobby');
     window.scrollTo(0, 0);
-    renderLobbyPreview();
   }
 
   /* ============================================================
@@ -650,9 +648,7 @@
         ? 'Selesai! Unduh atau bagikan stripnya, ulangi pose tertentu lewat preview, atau mulai sesi baru.'
         : 'Sesi selesai, tapi belum ada foto yang masuk. Coba lagi ya.';
     } else if (state.mode === 'solo') {
-      txt = soloBothActive()
-        ? 'Mode solo dua kolom: kamu motret kotak A lalu B tiap pose — strip jadi lengkap sendiri!'
-        : 'Mode solo: posisikan dirimu di kotak panduan, lalu tekan Mulai.';
+      txt = 'Mode solo: posisikan dirimu di kotak panduan, lalu tekan Mulai.';
     } else if (state.role === 'host') {
       txt = state.partner
         ? `Siap! Tekan "Mulai ${currentPoseCount()} Pose" — kamu & ${state.partner.name} bakal hitung mundur bareng.`
@@ -732,9 +728,7 @@
       const sel = state.retakeSel;
       if (!sel) retakeHint.textContent = 'Klik kotak di preview strip buat pilih pose yang mau diulang.';
       else if (state.mode === 'room' && !state.partner) retakeHint.textContent = 'Tunggu pasangan online lagi buat ngulang pose.';
-      else if (state.mode === 'solo') retakeHint.textContent = soloBothActive()
-        ? `Pose ${sel.pose + 1} (${sel.who.toUpperCase()}${sel.pose + 1}) dipilih — tekan tombol buat ulang.`
-        : `Pose ${sel.pose + 1} dipilih — tekan tombol buat ulang.`;
+      else if (state.mode === 'solo') retakeHint.textContent = `Pose ${sel.pose + 1} dipilih — tekan tombol buat ulang.`;
       else retakeHint.textContent = sel.mine
         ? `Pose ${sel.pose + 1} dipilih — tekan tombol buat ulang (kamu yang motret).`
         : `Pose ${sel.pose + 1} dipilih — pasanganmu yang bakal motret ulang, kamu ikut hitung mundur.`;
@@ -747,7 +741,7 @@
     const changeBtn = $('btn-change-frame');
     if (changeBtn) changeBtn.disabled = running;
     const stageName = $('stage-frame-name');
-    if (stageName && state.activeFrame) stageName.textContent = state.activeFrame.name + ' · ' + currentPoseCount() + ' pose';
+    if (stageName && state.activeFrame) stageName.textContent = state.activeFrame.name;
     updateOverlay();
   }
 
@@ -755,24 +749,28 @@
    *  Halaman Pilih Frame: galeri (bawaan + template) & preview
    * ============================================================ */
 
-  // Foto dummy berwarna buat preview Pilih Frame — ada badge A1..B3 di pojoknya,
-  // sama persis posisinya dengan placeholder & overlay kamera, jadi langsung ketauan
-  // kolom kiri = kamu (A), kanan = pasangan (B).
+  // Foto dummy lembut buat preview Pilih Frame. Sengaja POLOS: nggak ada bulatan/logo
+  // di pojok kiri atas — dulu ada titik putih pas di belakang badge A/B jadi kelihatan
+  // kayak ada logo kedua. Badge A/B sekarang digambar HTML (layoutPreviewBadges) di atas sini.
   function previewShots(frame) {
     const dummyUri = (hue) => {
       const c = document.createElement('canvas');
       c.width = 360; c.height = 480;
       const x = c.getContext('2d');
       const g = x.createLinearGradient(0, 0, 360, 480);
-      g.addColorStop(0, `hsl(${hue} 82% 72%)`);
-      g.addColorStop(1, `hsl(${(hue + 48) % 360} 82% 58%)`);
+      g.addColorStop(0, `hsl(${hue} 80% 74%)`);
+      g.addColorStop(1, `hsl(${(hue + 44) % 360} 78% 60%)`);
       x.fillStyle = g; x.fillRect(0, 0, 360, 480);
-      x.fillStyle = 'rgba(255,255,255,0.32)';
-      x.beginPath(); x.arc(180, 210, 84, 0, Math.PI * 2); x.fill();
-      x.fillStyle = 'rgba(255,255,255,0.55)';
-      x.beginPath(); x.arc(120, 140, 26, 0, Math.PI * 2); x.fill();
-      x.beginPath(); x.arc(255, 330, 20, 0, Math.PI * 2); x.fill();
-      x.font = '700 92px Quicksand, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+      // lingkaran lembut di TENGAH (jauh dari pojok badge)
+      const r = x.createRadialGradient(180, 240, 10, 180, 240, 150);
+      r.addColorStop(0, 'rgba(255,255,255,0.34)');
+      r.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = r;
+      x.fillRect(0, 0, 360, 480);
+      x.strokeStyle = 'rgba(255,255,255,0.55)';
+      x.lineWidth = 7;
+      x.beginPath(); x.arc(180, 236, 74, 0, Math.PI * 2); x.stroke();
+      x.font = '700 78px Quicksand, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
       x.fillStyle = 'rgba(255,255,255,0.92)';
       // jangan andalkan emoji di sini: font emoji bisa belum siap -> render throw -> preview kosong diam-diam
       x.fillText('♪', 180, 240);
@@ -795,12 +793,11 @@
       id: f.id, name: f.name, cat: 'builtin', poses: FIXED_POSES,
       builtin: true, frame: f
     }));
-    // Frame custom lama (dari IndexedDB) tetap bisa dipilih — TAPI yang id-nya tpl-…
-    // adalah salinan template yang sudah ada di katalog; buang dari daftar biar tidak dobel
-    // (dulu bikin "103 frame" & "Bawaan (5)" padahal seharusnya 94 / 4).
-    const tplIds = new Set((PB.Frames.TEMPLATES || []).map((t) => 'tpl-' + t.id));
+    // Frame custom lama (dari IndexedDB) tetap bisa dipilih — TAPI salinan template
+    // (id diawali "tpl-") dibuang dari daftar: template sudah tampil dari katalog,
+    // termasuk template lama yang sudah tidak ada di katalog kurasi baru.
     const customs = (state.customFrames || [])
-      .filter((f) => !tplIds.has(f.id))
+      .filter((f) => !String(f.id || '').startsWith('tpl-'))
       .map((f) => ({
         id: f.id, name: f.name, cat: 'builtin', poses: FIXED_POSES,
         frame: f
@@ -811,31 +808,47 @@
   let frameGallery = null;
   let frameGalleryMounted = false;
 
-  function galleryFrameFor(item) {
+  // Frame buat thumbnail galeri, sesuai mode sekarang:
+  // pasangan = 3 pose × 2 kolom, solo = 3 pose 1 kolom (tanpa B).
+  function galleryPreviewFrame(item) {
     if (!item) return null;
-    if (item.builtin && item.frame) return item.frame;
-    if (item.frame) return item.frame;
-    const tpl = PB.Frames.TEMPLATES.find((t) => t.id === item.id);
-    if (tpl) return PB.Frames.buildTemplateFrame(tpl);
-    return null;
+    let frame = item.frame || null;
+    if (!frame) {
+      const tpl = PB.Frames.TEMPLATES.find((t) => t.id === item.id);
+      if (!tpl) return null;
+      frame = PB.Frames.buildTemplateFrame(tpl);
+    }
+    return modeFrame(frame);
   }
 
   // Frame sesi selalu 3 pose: normalisasi varian lama (mis. bawaan 4 kotak / template 2 pose)
-  // ke layout simetris 3 pose, mempertahankan gaya latar & dekor aslinya.
+  // ke layout simetris 3 pose (2 kolom), mempertahankan gaya latar & dekor aslinya.
   function frameForPoses(frame) {
     if (!frame) return null;
     if (PB.Frames.poseCount(frame) === FIXED_POSES) return frame;
     return PB.Frames.buildFrameWithPoses(frame, FIXED_POSES);
   }
 
+  // Frame yang dipakai di sesi, sesuai mode:
+  //  - berdua (room): 3 pose × 2 kolom — A kiri (kamu), B kanan (pasangan)
+  //  - solo: 3 pose × 1 kolom — hanya A, karena memang cuma sendiri (tanpa kolom B)
+  function modeFrame(frame) {
+    if (!frame) return null;
+    if (state.mode === 'solo') return PB.Frames.soloVariant(frameForPoses(frame));
+    return frameForPoses(frame);
+  }
+
   function selectedGalleryItem() {
     const f = state.activeFrame;
     if (!f) return null;
-    if (f.kind === 'builtin') return { id: f.id, name: f.name, builtin: true, frame: f };
-    const tplId = String(f.id || '').replace(/^tpl-/, '');
-    const tpl = PB.Frames.TEMPLATES.find((t) => t.id === tplId);
-    if (tpl) return { id: tpl.id, name: tpl.name, cat: tpl.cat, poses: tpl.poses, frame: f };
-    return { id: f.id, name: f.name, frame: f };
+    if (f.kind === 'builtin') return { key: 'builtin:' + f.id, id: f.id, name: f.name, builtin: true, frame: f };
+    const rawId = String(f.id || '');
+    if (rawId.startsWith('tpl-')) {
+      const tplId = rawId.slice(4);
+      const tpl = PB.Frames.TEMPLATES.find((t) => t.id === tplId);
+      if (tpl) return { key: 'tpl:' + tpl.id, id: tpl.id, name: tpl.name, cat: tpl.cat, poses: tpl.poses, frame: f };
+    }
+    return { key: 'custom:' + f.id, id: f.id, name: f.name, frame: f };
   }
 
   function mountFrameGallery() {
@@ -846,6 +859,8 @@
     frameGallery = PB.TemplateGallery.mount(wrap, {
       ids: { search: 'frame-search', cats: 'frame-cats', grid: 'frame-grid', empty: 'frame-empty', count: 'frame-count' },
       extra: galleryItems(),
+      getFrame: galleryPreviewFrame,
+      cacheKey: () => (state.mode === 'solo' ? 'solo' : 'pair'),
       onPick: (item) => { pickGalleryItem(item); }
     });
     return frameGallery;
@@ -865,9 +880,12 @@
 
   function markSelectedInGallery() {
     requestAnimationFrame(() => {
-      const selId = selectedGalleryItem() ? selectedGalleryItem().id : null;
+      const sel = selectedGalleryItem();
+      const selKey = sel ? sel.key : null;
       document.querySelectorAll('#frame-grid .tpl-card').forEach((card) => {
-        const on = !!selId && card.dataset.template === selId;
+        // bandingkan KUNCI unik (builtin:/tpl:/custom:), bukan id mentah — dulu id 'y2k'
+        // ada di frame bawaan & template sekaligus sehingga dua kartu ikut terpilih.
+        const on = !!selKey && card.dataset.key === selKey;
         card.classList.toggle('selected', on);
         let check = card.querySelector('.tpl-check');
         if (on && !check) {
@@ -890,9 +908,8 @@
     }
     const base = item.builtin && item.frame ? item.frame : (item.frame || null);
     if (base) {
-      // bawaan / custom lama: pakai frame aslinya yang dinormalisasi ke 3 pose
-      const frame = frameForPoses(base);
-      await chooseFrame(frame, { broadcast: true });
+      // bawaan / custom lama: pilih frame (chooseFrame yang menyesuaikan ke mode solo/pasangan)
+      await chooseFrame(base, { broadcast: true });
       return;
     }
     const tpl = PB.Frames.TEMPLATES.find((t) => t.id === item.id);
@@ -916,8 +933,14 @@
       const b = document.createElement('span');
       b.className = 'pv-badge' + (s.who === 'b' ? ' b' : '');
       b.textContent = PB.Frames.labelForSlot(s);
-      b.style.left = (ox + s.x * cr.width + 8) + 'px';
-      b.style.top = (oy + s.y * cr.height + 8) + 'px';
+      // ukuran badge ikut lebar kotak di layar: di HP preview-nya kecil, badge jangan sampai
+      // menutupi setengah foto; di desktop tetap kebaca jelas.
+      const slotW = s.w * cr.width;
+      const fs = Math.max(8, Math.min(12, slotW * 0.18));
+      const inset = Math.max(3, Math.min(8, slotW * 0.085));
+      b.style.fontSize = fs.toFixed(1) + 'px';
+      b.style.left = (ox + s.x * cr.width + inset) + 'px';
+      b.style.top = (oy + s.y * cr.height + inset) + 'px';
       wrap.appendChild(b);
     }
   }
@@ -932,7 +955,15 @@
     if (nameEl) nameEl.textContent = frame.name;
     const catLabel = frame.kind === 'builtin' ? 'Frame Bawaan'
       : (String(frame.id || '').startsWith('tpl-') ? 'Template' : 'Frame Tersimpan');
-    if (metaEl) metaEl.textContent = `${catLabel} · 3 pose · 6 kotak foto`;
+    const slotCount = Array.isArray(frame.slots) ? frame.slots.length : 0;
+    const hasB = slotCount > 0 && frame.slots.some((s) => s.who === 'b');
+    if (metaEl) metaEl.textContent = `${catLabel} · ${slotCount} kotak foto`;
+    const legendB = $('pv-legend-b');
+    if (legendB) legendB.classList.toggle('hidden', !hasB);
+    const hintEl = $('pv-hint');
+    if (hintEl) hintEl.innerHTML = hasB
+      ? 'Kolom <b>A</b> = foto kamu, kolom <b>B</b> = foto pasangan.'
+      : 'Kolom <b>A</b> = foto kamu.';
     // preview hasil strip (foto dummy) + badge A/B di dalam tiap kotak
     if (canvas) {
       try {
@@ -1009,7 +1040,7 @@
 
   function applyRemoteFrame(frame) {
     if (!frame) return;
-    state.activeFrame = frame;
+    state.activeFrame = modeFrame(frame);
     state.poseOption = FIXED_POSES;
     syncCaptionFromFrame(frame);
     if (state.view === 'frame') renderFramePreview();
@@ -1026,7 +1057,7 @@
       U.toast('Sesi lagi jalan — tunggu selesai atau batalkan dulu ya.', 'info', 2400);
       return;
     }
-    state.activeFrame = frame;
+    state.activeFrame = modeFrame(frame);
     state.poseOption = FIXED_POSES;
     syncCaptionFromFrame(frame);
     renderFramePicker();
@@ -1073,12 +1104,12 @@
     if (state.activeFrame && state.activeFrame.kind === 'custom' && !state.activeFrame.runtime) {
       const fresh = frames.find((f) => f.id === state.activeFrame.id);
       if (fresh) {
-        state.activeFrame = frameForPoses(fresh);
+        state.activeFrame = modeFrame(fresh);
         state.poseOption = FIXED_POSES;
       } else if (state.view === 'room' || state.view === 'frame') {
         const fallback = defaultFrame();
         state.preferredFrameId = null;
-        state.activeFrame = PB.Frames.buildFrameWithPoses(fallback, FIXED_POSES);
+        state.activeFrame = modeFrame(fallback);
         state.poseOption = FIXED_POSES;
         if (state.room && state.partner) {
           state.room.send({
@@ -1449,25 +1480,6 @@
       });
   }
 
-  // Solo dua kolom: motret kotak A lalu B buat satu pose (countdown & jepret terpisah).
-  async function runSoloPose(sid, pose) {
-    const hasA = sideHasPose('a', pose), hasB = sideHasPose('b', pose);
-    if (!hasA && !hasB) return;
-    if (hasA) {
-      state.soloBothStep = 'a';
-      updateOverlay();
-      await runPoseLocal(sid, pose, { side: 'a' }).catch((err) => { if (!err.cancelled) U.toast(err.message || 'Gagal mengambil foto', 'error', 3600); });
-    }
-    if (state.cancelFlag || state.sessionId !== sid) return;
-    if (hasB) {
-      state.soloBothStep = 'b';
-      updateOverlay();
-      await sleep(380);
-      await runPoseLocal(sid, pose, { side: 'b' }).catch((err) => { if (!err.cancelled) U.toast(err.message || 'Gagal mengambil foto', 'error', 3600); });
-      state.soloBothStep = 'a';
-    }
-  }
-
   async function waitPoseDone(sid, pose, needA, needB, timeoutMs) {
     const t0 = performance.now();
     while (performance.now() - t0 < timeoutMs) {
@@ -1494,21 +1506,14 @@
       // tentukan sisi mana yang punya kotak di pose ini
       const partnerOnline = state.mode === 'room' && !!state.partner;
       const solo = state.mode === 'solo';
-      const bothSolo = soloBothActive();
-      const needA = solo
-        ? (!bothSolo && soloSide() === 'a' ? sideHasPose('a', pose) : (bothSolo ? sideHasPose('a', pose) : sideHasPose('a', pose)))
-        : sideHasPose('a', pose);
+      const needA = solo ? (soloSide() === 'a' && sideHasPose('a', pose)) : sideHasPose('a', pose);
       const needB = solo
-        ? (bothSolo ? sideHasPose('b', pose) : (soloSide() === 'b' && sideHasPose('b', pose)))
+        ? (soloSide() === 'b' && sideHasPose('b', pose))
         : (partnerOnline && state.role === 'host' && sideHasPose('b', pose));
       if (state.mode === 'room' && partnerOnline) {
         await state.room.send({ type: 'pose', sessionId: sid, pose, total, needA, needB });
       }
-      if (bothSolo) {
-        await runSoloPose(sid, pose);
-      } else {
-        launchPose(sid, pose);
-      }
+      launchPose(sid, pose);
 
       const poseWait = COUNTDOWN_SEC * 1000 + 6000;
       const retryWait = 4500;
@@ -1598,7 +1603,6 @@
     state.phase = 'done';
     state.retakeMode = false;
     state.retakeId = null;
-    state.soloBothStep = 'a';
     state.poseIndex = -1;
     state.poseRunning = null;
     const cd = $('countdown');
@@ -1622,24 +1626,14 @@
       }
     }
     if (state.mode === 'solo') {
-      if (soloBothActive()) {
-        const anyMissing = activeSlots().some((s) => !state.shots[s.who] || !state.shots[s.who][s.pose]);
-        if (anyMissing) {
-          U.toast('Sesi selesai! Ada kotak yang belum kebagian foto — coba ulangi ya.', 'info', 4200);
-          
-          return;
-        }
-      } else {
-        const solo = soloSide();
-        const anyMissing = activeSlots().some((s) => s.who === solo && !state.shots[solo][s.pose]);
-        if (anyMissing) {
-          U.toast('Sesi selesai! Ada kotak yang belum kebagian foto — coba ulangi ya.', 'info', 4200);
-          
-          return;
-        }
+      const solo = soloSide();
+      const anyMissing = activeSlots().some((s) => s.who === solo && !state.shots[solo][s.pose]);
+      if (anyMissing) {
+        U.toast('Sesi selesai! Ada kotak yang belum kebagian foto — coba ulangi ya.', 'info', 4200);
+        return;
       }
     }
-    
+
     U.toast('Sesi selesai! Stripnya siap diunduh ✨', 'success', 3200);
   }
 
@@ -1809,7 +1803,6 @@
     state.phase = 'running';
     state.poseIndex = pose;
     state.poseRunning = null;
-    state.soloBothStep = 'a';
     state.sessionPoses = Number.isInteger(total) && total >= 1 && total <= MAX_POSES ? total : currentPoseCount();
     state.photoAckWaiters.clear();
     updateDots();
@@ -2263,20 +2256,6 @@
       applyDateOn(!!ev.target.checked, { broadcast: true });
     });
 
-    const tgSoloBoth = $('toggle-solo-both-frame');
-    if (tgSoloBoth) {
-      state.soloBoth = storageGet('pb-solo-both') === '1';
-      tgSoloBoth.checked = state.soloBoth;
-      tgSoloBoth.addEventListener('change', () => {
-        state.soloBoth = !!tgSoloBoth.checked;
-        storageSet('pb-solo-both', state.soloBoth ? '1' : '0');
-        state.soloBothStep = 'a';
-        updateStageHint();
-        updateControls();
-        renderStripPreview();
-      });
-    }
-
     document.addEventListener('keydown', (ev) => {
       if (ev.key === 'Escape' && state.view === 'frame') {
         // Escape di halaman Pilih Frame nggak keluar room — cuma abaikan
@@ -2308,13 +2287,13 @@
     if (savedName) $('input-name').value = savedName.slice(0, 16);
 
     bindEvents();
+    initHearts();
     prefillInviteFromUrl();
     updateConfigUI();
 
     await reloadCustomFrames();
-    state.activeFrame = frameForPoses(defaultFrame());
+    state.activeFrame = modeFrame(defaultFrame());
     state.poseOption = FIXED_POSES;
-    await renderLobbyPreview();
 
     PB.Room.pingSupabase();
   }

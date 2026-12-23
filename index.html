@@ -22,6 +22,7 @@
 
   <!-- ============================ LOBBY ============================ -->
   <section id="view-lobby" class="view">
+    <div class="hearts-bg" aria-hidden="true"></div>
     <div class="lobby-wrap">
       <header class="hero">
         <div class="logo" aria-label="kita booth">kita<span>·</span>booth</div>
@@ -29,29 +30,20 @@
         <p class="sub">Pilih frame, foto bareng dari beda tempat, unduh stripnya. Gratis, tanpa install, dan foto kalian nggak disimpan di server mana pun.</p>
       </header>
 
-      <div class="lobby-grid">
-        <div class="card lobby-card">
-          <label class="field-label" for="input-name">Nama panggilan kamu</label>
-          <input id="input-name" class="input" type="text" maxlength="16" placeholder="mis. Sayang" autocomplete="nickname" aria-label="Nama panggilan">
+      <div class="card lobby-card">
+        <label class="field-label" for="input-name">Nama panggilan kamu</label>
+        <input id="input-name" class="input" type="text" maxlength="16" placeholder="mis. Sayang" autocomplete="nickname" aria-label="Nama panggilan">
 
-          <button id="btn-create-room" class="btn primary big full" type="button">Buat Room 📷</button>
+        <button id="btn-create-room" class="btn primary big full" type="button">Buat Room 📷</button>
 
-          <div class="or"><span>atau gabung ke room pasangan</span></div>
-          <div class="join-row">
-            <input id="input-code" class="input code-input" type="text" maxlength="9" placeholder="KODE ROOM" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="Kode room">
-            <button id="btn-join-room" class="btn secondary" type="button">Gabung</button>
-          </div>
-
-          <button id="btn-solo" class="btn ghost full" type="button">Langsung Mode Solo →</button>
-          <p id="config-note" class="hint"></p>
+        <div class="or"><span>atau gabung ke room pasangan</span></div>
+        <div class="join-row">
+          <input id="input-code" class="input code-input" type="text" maxlength="9" placeholder="KODE ROOM" autocapitalize="characters" autocomplete="off" spellcheck="false" aria-label="Kode room">
+          <button id="btn-join-room" class="btn secondary" type="button">Gabung</button>
         </div>
 
-        <div class="lobby-preview" aria-hidden="true">
-          <span class="preview-tape tape-a"></span>
-          <span class="preview-tape tape-b"></span>
-          <canvas id="lobby-preview-canvas" width="324" height="810"></canvas>
-          <p class="preview-caption">4 frame bawaan · 90 template · semua 3 pose · tinggal pilih</p>
-        </div>
+        <button id="btn-solo" class="btn ghost full" type="button">Langsung Mode Solo →</button>
+        <p id="config-note" class="hint"></p>
       </div>
 
       <footer class="footer">Dibuat buat kalian berdua 💕 · foto cuma jadi strip di perangkatmu, nggak disimpan di mana-mana</footer>
@@ -87,7 +79,7 @@
 
             <div class="pv-labels" aria-hidden="true">
               <span class="pv-label a"><b>A</b> kamu</span>
-              <span class="pv-label b"><b>B</b> pasangan</span>
+              <span id="pv-legend-b" class="pv-label b"><b>B</b> pasangan</span>
             </div>
             <div class="pv-stage">
               <div class="strip-holder pv-holder">
@@ -95,7 +87,7 @@
               </div>
               <div id="pv-badges" class="pv-badges" aria-hidden="true"></div>
             </div>
-            <p class="hint center">Kolom <b>A</b> = foto kamu, kolom <b>B</b> = foto pasangan. Semua frame 3 pose.</p>
+            <p id="pv-hint" class="hint center">Kolom <b>A</b> = foto kamu, kolom <b>B</b> = foto pasangan.</p>
 
             <button id="btn-to-photo" class="btn primary big full" type="button" disabled>Lanjut Foto →</button>
             <p id="pv-wait" class="hint center hidden">Tunggu pasangan masuk dulu ya…</p>
@@ -113,7 +105,6 @@
             <input type="checkbox" id="toggle-date-frame" checked>
             <span>Stempel tanggal</span>
           </label>
-          <label class="opt-check solo-only hidden" id="solo-both-row-frame"><input type="checkbox" id="toggle-solo-both-frame"><span>Isi kolom B juga (solo)</span></label>
         </section>
       </div>
 
@@ -121,7 +112,7 @@
            Selalu dalam jangkauan jempol walau daftar frame sangat panjang. -->
       <div id="frame-stickybar" class="frame-stickybar hidden">
         <span id="sticky-frame-name" class="sticky-frame-name">—</span>
-        <button id="btn-to-photo-sticky" class="btn primary" type="button" disabled>Lanjut Foto · 3 Pose →</button>
+        <button id="btn-to-photo-sticky" class="btn primary" type="button" disabled>Lanjut Foto →</button>
       </div>
     </div>
   </section>

@@ -203,7 +203,9 @@
     const ctx = canvas.getContext('2d');
 
     if (frame.kind === 'builtin' && typeof frame.drawBg === 'function') {
-      frame.drawBg(ctx, W, H);
+      // kirim daftar slot asli supaya mat/bingkai di latar bawaan pas dengan kotak fotonya
+      // (3 pose pasangan ataupun 1 kolom solo)
+      frame.drawBg(ctx, W, H, frame.slots);
       return canvas;
     }
 
@@ -312,7 +314,7 @@
     ctx.restore();
   }
 
-  function drawPlaceholder(ctx, slot, x, y, w, h, radius, u) {
+  function drawPlaceholder(ctx, slot, x, y, w, h, radius, u, opts = {}) {
     // Kotak kosong HARUS terlihat batasnya di semua background terang
     // (dulu putih 0.82 di atas putih = hilang). Isi krem lembut + garis putus lebih tegas,
     // hati kecil di tengah. Ini cuma placeholder — foto asli tidak berubah sama sekali.
@@ -342,7 +344,8 @@
 
     // Penanda kolom di pojok kiri atas kotak: A = kamu (kiri), B = pasangan (kanan).
     // Berada DI DALAM kotak jadi langsung ketauan posisinya tanpa nebak-nebak.
-    drawSlotBadge(ctx, slot, x, y, u, true);
+    // Thumbnail galeri (opts.noBadge) sengaja polos — badge-nya kekecilan di sana & bikin rame.
+    if (!opts.noBadge) drawSlotBadge(ctx, slot, x, y, u, true);
     ctx.restore();
   }
 
@@ -485,7 +488,7 @@
           drawn = false;
         }
       }
-      if (!drawn) drawPlaceholder(ctx, slot, x, y, w, h, radius, u);
+      if (!drawn) drawPlaceholder(ctx, slot, x, y, w, h, radius, u, { noBadge: !!opts.noBadge || !!opts.thumb });
     }
 
     drawDecor(ctx, frame.decor, W, H, u);

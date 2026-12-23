@@ -8,7 +8,7 @@ Photobooth online **100% gratis** buat kalian berdua yang lagi LDR. Berdua beda 
 - **Foto nggak disimpan di server mana pun.** Foto dan frame cuma "lewat" sebentar, langsung hilang setelah sesi/room ditutup.
 - **Tanpa desain berhak cipta.** Semua 4 frame bawaan digambar sendiri pakai Canvas.
 
-> **Status:** sudah dites end-to-end di Chrome untuk **Mode Solo**, **Mode lokal (2 tab)**, **Mode online lewat proyek Supabase sungguhan** (bikin room, gabung, sinkron frame & tanggal dua arah, sesi pose, retake 1 pose dari dua sisi, unduh PNG 1080×2700, kirim frame custom 7 potongan, pasangan keluar lalu gabung lagi), halaman **Pilih Frame** (94 frame: 4 bawaan + 90 template dengan 8 kategori + pencarian + acak yang tidak reset saat klik template, preview strip dengan badge A1–B3 di dalam tiap kotak, semua frame 3 pose simetris lega; di HP preview ringkas di atas, kategori satu baris geser, dan tombol Lanjut Foto nempel bawah layar), sesi foto ramping (kotak panduan kamera 3:4 persis sama dengan area foto yang diambil, di tengah, badge kolom, countdown fix 5 detik, retake, konfirmasi sebelum keluar kalau strip belum diunduh), bagikan/simpan, animasi halus & ramah reduced-motion, PWA/offline shell, link undangan room, dan solo dua kolom. Editor frame custom & galeri strip lokal sudah dicabut dari UI — frame lama tetap bisa dipilih.
+> **Status:** sudah dites end-to-end di Chrome untuk **Mode Solo**, **Mode lokal (2 tab)**, **Mode online lewat proyek Supabase sungguhan** (bikin room, gabung, sinkron frame & tanggal dua arah, sesi pose, retake 1 pose dari dua sisi, unduh PNG 1080×2700, kirim frame custom 7 potongan, pasangan keluar lalu gabung lagi), halaman **Pilih Frame** (38 frame: 4 bawaan + 34 template pilihan dengan 8 kategori + pencarian + acak yang tidak reset saat klik template & cuma satu kartu terpilih, thumbnail polos tanpa badge, preview strip dengan badge A1–B3 di dalam tiap kotak, semua frame 3 pose simetris lega; di HP preview ringkas di atas, kategori satu baris geser, dan tombol Lanjut Foto nempel bawah layar), sesi foto ramping (kotak panduan kamera 3:4 persis sama dengan area foto yang diambil, di tengah, badge kolom, countdown fix 5 detik, retake, konfirmasi sebelum keluar kalau strip belum diunduh), **Mode Solo** (3 pose dalam satu kolom tanpa kolom B), bagikan/simpan, animasi halus & ramah reduced-motion, PWA/offline shell, link undangan room, dan latar hati melayang di halaman awal. Editor frame custom & galeri strip lokal sudah dicabut dari UI — frame lama tetap bisa dipilih.
 
 **Link:**
 - 🌐 Situs online: <https://kita-booth.netlify.app>
@@ -38,16 +38,17 @@ Photobooth online **100% gratis** buat kalian berdua yang lagi LDR. Berdua beda 
 | --- | --- |
 | Mode online (2 perangkat) | Pembuat room dapat kode 8 karakter (contoh `ABCD-2345`), pasangan tinggal gabung pakai kode itu. Di header ada tombol **🔗 Link** buat menyalin link undangan (`?room=KODE`) — pasangan tinggal klik, kode langsung terisi. |
 | Alur photobooth | **Masuk → Pilih Frame → Foto → Download.** Setelah masuk room (atau Solo), kamu mendarat di halaman **Pilih Frame**: grid semua frame di kiri, preview besar di kanan. Klik frame langsung berubah preview-nya, lalu **Lanjut Foto →**. Di halaman foto ada tombol kecil **← Ganti Frame** buat balik (nggak bisa pas sesi jalan). |
-| Preview Pilih Frame | Strip utuh dengan foto dummy warna-warni (persis kayak hasil akhirnya, termasuk caption & tanggal frame), lengkap dengan label **A = kamu** di kiri dan **B = pasangan** di kanan biar kebayang posisi fotonya. Daftar frame ikut scroll halaman (bukan scroll internal), filter kategori wrap penuh nggak kepotong. |
-| Semua frame 3 pose | Nggak ada lagi pilihan jumlah foto — semua frame (bawaan, template, custom lama) dinormalisasi ke **3 pose × 2 kolom** yang simetris & rapi di tengah strip. Tombol Mulai selalu **Mulai 3 Pose**. |
+| Halaman awal | Judul + satu kartu form di tengah (tanpa gambar frame di sampingnya), dengan latar hati pink lembut yang melayang pelan di belakang kartu (otomatis mati kalau perangkat minta gerakan dikurangi). |
+| Preview Pilih Frame | Strip utuh dengan foto dummy warna-warni yang bersih (persis kayak hasil akhirnya, termasuk caption & tanggal frame) + badge **A1–A3 / B1–B3** yang ukurannya ikut besar kotak di layar, jadi nggak kebesaran di HP. Di mode berdua ada label **A = kamu** (kiri) dan **B = pasangan** (kanan); di mode solo cuma **A = kamu**. Thumbnail galeri sengaja polos tanpa badge biar nggak rame. Daftar frame ikut scroll halaman (bukan scroll internal), filter kategori wrap penuh nggak kepotong. |
+| Semua frame 3 pose | Nggak ada lagi pilihan jumlah foto — semua frame (bawaan, template, custom lama) dinormalisasi ke **3 pose × 2 kolom** yang simetris & rapi di tengah strip untuk mode berdua, dan **3 pose × 1 kolom (A saja)** untuk mode solo. Tombol Mulai selalu **Mulai 3 Pose**. |
 | Pose serentak | Countdown **selalu 5 detik** buat semua pose & kedua perangkat; semua frame 3 pose. |
 | Retake 1 pose | Setelah sesi selesai, klik kotak di preview strip lalu **Ulangi pose**. Di mode online, pasangan otomatis ikut motret ulang (kamu bisa minta pasangan mengulang kotaknya, atau minta dia menemani hitung mundur saat kamu mengulang). |
 | Strip 1080×2700 | Kolom kiri = pembuat room, kolom kanan = pasangan. Hasil akhir diunduh PNG resolusi penuh, **atau dibagikan / disimpan ke Galeri** lewat tombol **📤 Bagikan / Simpan** (Web Share API di HP). |
 | Caption & tanggal | Stempel tanggal otomatis (bisa dimatikan di halaman Pilih Frame) + caption bawaan tiap frame tampil di strip. Pilihan tanggal & frame ikut tersinkron ke pasangan. |
 | Overlay kamera | Panduan bentuk & bingkai kotak yang lagi difoto **selalu nyala** di atas video kamera, mengikuti bingkai frame yang aktif — biar posisimu pas di tengah. |
 | 4 frame bawaan | Strawberry Milk, Coquette Bow, Y2K Chrome, Korean Clean 4-Cut. Semua digambar orisinal dengan Canvas. |
-| 90 template siap pakai | **8 kategori**: 💗 Manis Pink (10), 🧸 Cute & Lucu (12), 💿 Y2K & Retro (8), 🌿 Alam & Segar (10), 🌙 Elegan Gelap (7), 🤍 Minimal & Polos (7), 🎉 Musiman & Hari Besar (12), 💑 Pasangan (24) — mulai dari Love Letter, Coquette Bow, Cute Bear, Bunny Hop, Cat Cafe, Cyber Babe, Neon Love, Ocean Breeze, Midnight Elegant, sampai Korean Minimal. Ada **pencarian** (mis. `bear`, `y2k`, `valentine`, `pasangan`) dan tombol **🎲 Acak**. Sekali klik langsung jadi frame aktif (tersimpan sebagai frame custom `tpl-…` dan terkirim ke pasangan di mode room). |
-| Mode Solo | Buat tes cepat atau kalau mau foto sendiri (kolom A terisi, kolom B placeholder). Aktifkan **Isi kolom B juga (solo)** di halaman Pilih Frame buat motret kotak A lalu B tiap pose — strip jadi lengkap sendiri dalam satu sesi. |
+| 34 template pilihan | **8 kategori**: 💗 Manis Pink (5), 🧸 Cute & Lucu (4), 💿 Y2K & Retro (4), 🌿 Alam & Segar (4), 🌙 Elegan Gelap (3), 🤍 Minimal & Polos (4), 🎉 Momen Spesial (4), 💑 Pasangan (6) — mulai dari Love Letter, Cherry Love, Cute Bear, Bunny Hop, Cat Cafe, Chrome Heart, Sunset Peach, Midnight Rose, Clean White, Valentine, sampai Couple Heart & Coffee Date. Kurasi ulang khusus buat berdua: yang dobel atau bertema anak-anak dibuang. Ada **pencarian** (mis. `bear`, `y2k`, `valentine`, `pasangan`) dan tombol **🎲 Acak**. Sekali klik langsung jadi frame aktif (tersimpan sebagai frame custom `tpl-…` dan terkirim ke pasangan di mode room). |
+| Mode Solo | Buat tes cepat atau kalau mau foto sendiri. Semua frame (bawaan maupun template) tetap bisa dipilih, tapi tampil sebagai **3 pose dalam satu kolom** (hanya A, tanpa kolom B) — jadi bisa foto sendiri lengkap 3 pose lalu unduh strip 1080×2700. |
 | Mode lokal | Tanpa Supabase: `Buat Room` / `Gabung` jalan lewat `BroadcastChannel` — cuma buat 2 tab di browser yang sama. |
 | Kamera | Mirror on/off, ganti kamera depan/belakang (kalau perangkat mendukung), overlay panduan selalu nyala, fallback pesan ramah kalau kamera diblokir (termasuk browser dalam aplikasi seperti Instagram/TikTok). |
 | PWA / offline | Bisa di-install ke home screen (Android/desktop) lewat menu browser; shell aplikasi (HTML/CSS/JS/font/ikon) di-cache service worker jadi tetap kebuka walau internet putus (room online & Supabase tetap butuh internet). |
@@ -161,7 +162,7 @@ Bagikan alamat itu ke pasangan (boleh pakai nama repo lain, alamatnya ikut menye
 
 - Buka halaman → isi nama panggilan → **Buat Room** → bagikan kode (tombol **Salin**).
 - Pasangan buka alamat yang sama → isi nama → tempel kode → **Gabung**.
-- Kamu (pembuat room) yang menekan **Mulai 4 Pose** (atau **Mulai N Pose** kalau frame custom-mu punya N pose). Hitung mundur dan pengambilan foto jalan di dua perangkat.
+- Kamu (pembuat room) yang menekan **Mulai 3 Pose**. Hitung mundur dan pengambilan foto jalan di dua perangkat.
 
 ---
 
@@ -224,15 +225,13 @@ Catatan:
 2. **Pembuat room** (boleh siapa saja): isi nama → **Buat Room** → salin kode 8 karakter → kirim ke pasangan.
 3. **Pasangan**: isi nama → tempel kode di kolom `KODE ROOM` → **Gabung**. Kalau muncul "Pembuat room terputus", cek kodenya atau pastikan pembuat room masih membuka room-nya.
 4. Begitu badge hijau (*Terhubung · Nama*) muncul, kalian mendarat di halaman **Pilih Frame**: klik frame buat lihat preview-nya (strip jadi + label kolom A/B), matikan stempel tanggal kalau mau, lalu tekan **Lanjut Foto →**. Pilihan frame & tanggal langsung diikuti sisi lain.
-5. Di halaman foto, **pembuat room** menekan **Mulai N Pose**. Hitungan mundur **5 detik** jalan serentak di dua layar (overlay panduan selalu nyala dan selalu di tengah), lalu jepret pose 1, jeda sebentar, lanjut sampai semua kotak terisi. Tamu yang masih di halaman Pilih Frame otomatis dibawa ke halaman foto begitu sesi dimulai.
+5. Di halaman foto, **pembuat room** menekan **Mulai 3 Pose**. Hitungan mundur **5 detik** jalan serentak di dua layar (overlay panduan selalu nyala dan selalu di tengah), lalu jepret pose 1, jeda sebentar, lanjut sampai semua kotak terisi. Tamu yang masih di halaman Pilih Frame otomatis dibawa ke halaman foto begitu sesi dimulai.
 6. Setelah selesai: cek strip di panel **Hasil Strip**, lalu tekan **⬇ Unduh PNG** atau **📤 Bagikan / Simpan** (di HP: menu share → Simpan ke Galeri / aplikasi lain; kalau browser belum mendukung, file otomatis diunduh). Nama file: kita-booth-TANGGAL-nama-kode.png. Kurang pas? **← Ganti Frame** buat balik ke Pilih Frame kapan saja (nggak bisa pas sesi jalan).
 7. Kurang pas di satu pose? **Klik kotak di preview strip** lalu tekan **↻ Ulangi pose terpilih**. Di mode online, kalau yang diklik kotak pasangan, dia yang akan motret ulang (kamu ikut hitungan mundur); kalau kotakmu sendiri, kamu yang motret ulang dan pasangan ikut menemani hitungan mundur. Pasangan juga bisa memulai retake dari sisinya sendiri.
 
 ### Mode Solo
 
-Klik **Langsung Mode Solo →** di lobby (nama boleh diisi atau dikosongkan). Cocok buat tes kamera/frame. Kolom kiri (A) terisi fotomu, kolom kanan (B) tetap placeholder. Setelah itu kamu mendarat di halaman **Pilih Frame** seperti room biasa — countdown 5 detik, overlay panduan selalu nyala, retake, dan tombol unduh/bagikan jalan juga di mode ini.
-
-Mau strip lengkap sendiri? Aktifkan **Isi kolom B juga (solo)** di halaman Pilih Frame — tiap pose kamu akan motret kotak A lalu B secara berurutan (overlay & countdown terpisah per kotak), jadi satu sesi langsung menghasilkan strip utuh dua kolom.
+Klik **Langsung Mode Solo →** di lobby (nama boleh diisi atau dikosongkan). Cocok buat tes kamera/frame atau foto sendiri. Kamu mendarat di halaman **Pilih Frame** seperti room biasa, dengan semua 4 frame bawaan + 34 template tersedia — tapi tampilannya menyesuaikan: **3 kotak foto dalam satu kolom** (A1–A3, tanpa kolom B) di tengah strip. Countdown tetap 5 detik, overlay panduan selalu nyala, retake 1 pose jalan, dan tombol unduh/bagikan menghasilkan PNG 1080×2700.
 
 ### Galeri strip lokal
 
@@ -264,9 +263,9 @@ Kalau `js/config.js` belum diisi (atau ada `?local=1`), tombol **Buat Room** dan
 
 Editor frame custom sudah **dicabut dari UI** — sekarang alurnya cuma: **Masuk → Pilih Frame → Foto → Download**.
 
-- **94 frame siap pilih** di halaman Pilih Frame: 4 frame bawaan + 90 template (8 kategori, termasuk 💑 Pasangan dengan 24 template), lengkap dengan pencarian dan tombol 🎲 Acak. Klik frame langsung berubah preview-nya; preview menampilkan strip jadi (foto dummy) dengan badge **A1–A3** (kamu, kiri, pink) dan **B1–B3** (pasangan, kanan, ungu) di dalam tiap kotak. Daftar frame ikut scroll halaman dengan spacing lega — tidak dempet, tidak kepotong.
-- **Semua frame 3 pose:** tidak ada lagi pilihan jumlah foto. Frame bawaan/template/custom lama semuanya dinormalisasi ke 3 pose simetris (3 baris × 2 kolom) di tengah strip.
-- Klik template akan menyimpannya sebagai frame custom 	pl-… di IndexedDB perangkat ini (sekali per template), lalu di mode room terkirim ke pasangan buat dipakai bareng. Frame custom lama (dari versi sebelumnya) tetap muncul di picker dan bisa dipilih, tapi tidak bisa dibuat/diedit lagi dari UI.
+- **38 frame siap pilih** di halaman Pilih Frame: 4 frame bawaan + 34 template pilihan (8 kategori, termasuk 💑 Pasangan dengan 6 template), lengkap dengan pencarian dan tombol 🎲 Acak. Klik frame langsung berubah preview-nya; preview menampilkan strip jadi (foto dummy bersih) dengan badge **A1–A3** (kamu, kiri, pink) dan **B1–B3** (pasangan, kanan, ungu) di dalam tiap kotak — di mode solo cuma **A1–A3** dalam satu kolom. Kartu yang lagi dipakai ditandai tepat satu (nggak ada lagi dua kartu terpilih bareng), dan nggak ada lagi caption "3 pose" di bawah tiap kartu.
+- **Semua frame 3 pose:** tidak ada lagi pilihan jumlah foto. Frame bawaan/template/custom lama semuanya dinormalisasi ke 3 pose simetris di tengah strip: 3 baris × 2 kolom untuk berdua, atau 3 baris × 1 kolom (A saja) untuk solo.
+- Klik template akan menyimpannya sebagai frame custom `tpl-…` di IndexedDB perangkat ini (sekali per template), lalu di mode room terkirim ke pasangan buat dipakai bareng. Frame custom lama (dari versi sebelumnya) tetap muncul di picker dan bisa dipilih, tapi tidak bisa dibuat/diedit lagi dari UI.
 - Stempel tanggal bisa dimatikan dari halaman Pilih Frame; caption bawaan tiap frame tampil di strip.
 
 ---
@@ -285,7 +284,7 @@ photobooth/
 ├── js/
 │   ├── config.js               # ← isi SUPABASE_URL & SUPABASE_ANON_KEY di sini
 │   ├── util.js                 # helper: kode room, canvas, blob, toast, suara
-│   ├── frames.js               # 4 frame bawaan, 90 template (8 kategori), semua frame 3 pose
+│   ├── frames.js               # 4 frame bawaan, 34 template (8 kategori), layout 3 pose berdua & solo
 │   ├── frame-store.js          # simpan/muat frame custom (tpl-…) di IndexedDB; store strip lama tidak dipakai UI lagi
 │   ├── strip.js                # penyusun strip 1080×2700 (frame + foto + caption + tanggal + overlay kamera)
 │   ├── camera.js               # akses kamera, mirror, kompresi JPEG
