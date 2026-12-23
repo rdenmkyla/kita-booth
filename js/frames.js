@@ -39,23 +39,26 @@
   const SLOT_CROPS = ['center', 'top', 'bottom'];
 
   // Latar bawaan (tanpa upload gambar): palet gradasi + pola.
+  // Warna sengaja dibuat lebih tegas & beda hue antar palet (dulu semuanya pastel
+  // pucat sehingga 38 thumbnail kelihatan mirip semua di layar HP).
   const BG_PALETTES = [
-    { id: 'blush', label: 'Pink Manis', from: '#ffe4ee', to: '#fff2e2', accent: '#ff9fbd' },
-    { id: 'peach', label: 'Peach', from: '#ffe0cf', to: '#fff1df', accent: '#ff9e7a' },
-    { id: 'lavender', label: 'Lavender', from: '#e6dcff', to: '#ffe6f6', accent: '#a88bff' },
-    { id: 'mint', label: 'Mint', from: '#d9f5ea', to: '#e9f8ff', accent: '#58c9a3' },
-    { id: 'sky', label: 'Biru Langit', from: '#d8ebff', to: '#f1e4ff', accent: '#7fb2ff' },
-    { id: 'butter', label: 'Kuning Mentega', from: '#fff0c2', to: '#ffe3e6', accent: '#f5b942' },
-    { id: 'cream', label: 'Krem Klasik', from: '#fffaf0', to: '#f6e8d8', accent: '#d9b38c' },
-    { id: 'mono', label: 'Malam Elegan', from: '#2e2833', to: '#5b4756', accent: '#ffd7e3' },
-    { id: 'sakura', label: 'Sakura', from: '#fff0f5', to: '#ffe0ec', accent: '#ff9ec4' },
-    { id: 'rose', label: 'Mawar', from: '#ffd9e4', to: '#ffc2d4', accent: '#e8557f' },
-    { id: 'candy', label: 'Permen', from: '#ffe3f1', to: '#dff3ff', accent: '#ff86c8' },
-    { id: 'cocoa', label: 'Cokelat', from: '#f3e6da', to: '#e6d0bf', accent: '#a67c5b' },
-    { id: 'ocean', label: 'Laut', from: '#d6f0ff', to: '#e2e4ff', accent: '#4aa8e0' },
-    { id: 'forest', label: 'Hutan', from: '#dcefdc', to: '#f2f7e2', accent: '#4f9a6a' },
-    { id: 'grape', label: 'Anggur', from: '#e8dcff', to: '#d2c2ff', accent: '#7c5ce0' },
-    { id: 'neon', label: 'Neon Malam', from: '#1b1440', to: '#3a1d6e', accent: '#66f2ff' }
+    { id: 'blush', label: 'Pink Manis', from: '#ffc9de', to: '#ffe6cf', accent: '#ff5c92' },
+    { id: 'peach', label: 'Peach', from: '#ffcfb0', to: '#ffeedd', accent: '#ff7a45' },
+    { id: 'lavender', label: 'Lavender', from: '#d6c2ff', to: '#f1d9ff', accent: '#8a5cf5' },
+    { id: 'mint', label: 'Mint', from: '#b8efdc', to: '#d9f7f1', accent: '#1fae84' },
+    { id: 'sky', label: 'Biru Langit', from: '#bfdcff', to: '#d6d4ff', accent: '#3f86f0' },
+    { id: 'butter', label: 'Kuning Mentega', from: '#ffe79a', to: '#ffdcc0', accent: '#eda51a' },
+    { id: 'cream', label: 'Krem Klasik', from: '#fff4e2', to: '#efdcc4', accent: '#c9965f' },
+    { id: 'mono', label: 'Malam Elegan', from: '#1f1a26', to: '#4a3647', accent: '#ffc9dc' },
+    { id: 'sakura', label: 'Sakura', from: '#ffe0ec', to: '#ffc4da', accent: '#ff6fa5' },
+    { id: 'rose', label: 'Mawar', from: '#ffb8cf', to: '#ff8fb2', accent: '#d12f63' },
+    { id: 'candy', label: 'Permen', from: '#ffc7ea', to: '#bfe6ff', accent: '#ff4fb2' },
+    { id: 'cocoa', label: 'Cokelat', from: '#ecd5bf', to: '#d6b596', accent: '#8a5c38' },
+    { id: 'ocean', label: 'Laut', from: '#aee0ff', to: '#b8c8ff', accent: '#1583cf' },
+    { id: 'forest', label: 'Hutan', from: '#bfe5bf', to: '#dcf0bd', accent: '#2f8552' },
+    { id: 'grape', label: 'Anggur', from: '#d8c2ff', to: '#b89eff', accent: '#6a3fd6' },
+    { id: 'neon', label: 'Neon Malam', from: '#140e38', to: '#3a1a70', accent: '#4df2ff' },
+    { id: 'midnight', label: 'Biru Malam', from: '#121a3f', to: '#31447a', accent: '#ffe08a' }
   ];
   const BG_PATTERNS = [
     { id: 'none', label: 'Polos' },
@@ -233,7 +236,7 @@
     }),
 
     tpl('cupid-mail', 'Cupid Mail', 'pink', 3, {
-      bgStyle: { palette: 'candy', pattern: 'hearts' }, radius: 30,
+      bgStyle: { palette: 'candy', pattern: 'confetti' }, radius: 30,
       slot: { shape: 'heart', borderWidth: 8, borderColor: '#ffffff', shadow: true, filter: 'pink' },
       date: { font: 'pacifico', size: 32, color: '#d63a76' },
       caption: { text: 'be mine 💘', font: 'pacifico', size: 32, color: '#d63a76' },
@@ -241,10 +244,10 @@
     }),
 
     tpl('rose-garden', 'Rose Garden', 'pink', 3, {
-      bgStyle: { palette: 'rose', pattern: 'none' }, radius: 18,
+      bgStyle: { palette: 'blush', pattern: 'waves' }, radius: 18,
       slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'vintage' },
-      date: { font: 'playfair', size: 34, color: '#8f2f48' },
-      caption: { text: 'roses are red 🌹', font: 'playfair', size: 32, color: '#8f2f48' },
+      date: { font: 'playfair', size: 34, color: '#a02c52' },
+      caption: { text: 'roses are red 🌹', font: 'playfair', size: 32, color: '#a02c52' },
       decor: trio('🌹', '🌹', { cs: 64, ss: 42, rot: 20 })
     }),
 
@@ -271,10 +274,10 @@
     }),
 
     tpl('cat-cafe', 'Cat Cafe', 'cute', 3, {
-      bgStyle: { palette: 'cream', pattern: 'checker' }, radius: 30,
+      bgStyle: { palette: 'cocoa', pattern: 'checker' }, radius: 30,
       slot: { shape: 'round', borderWidth: 10, borderColor: '#fff7ee', shadow: true, filter: 'warm' },
-      date: { font: 'quicksand', size: 30, color: '#8a5a3c' },
-      caption: { text: 'purrfect day 🐱', font: 'quicksand', size: 30, color: '#8a5a3c' },
+      date: { font: 'quicksand', size: 30, color: '#5f4632' },
+      caption: { text: 'purrfect day 🐱', font: 'quicksand', size: 30, color: '#5f4632' },
       decor: trio('🐱', '🐾', { cs: 62, ss: 40, rot: 12 })
     }),
 
@@ -288,7 +291,7 @@
 
     /* ---------- 💿 Y2K & Retro ---------- */
     tpl('chrome-heart', 'Chrome Heart', 'y2k', 3, {
-      bgStyle: { palette: 'sky', pattern: 'stars' }, radius: 22,
+      bgStyle: { palette: 'ocean', pattern: 'stars' }, radius: 22,
       slot: { shape: 'round', borderWidth: 6, borderColor: '#7f9be8', shadow: true, filter: 'vivid' },
       date: { font: 'bungee', size: 26, color: '#34418a' },
       caption: { text: 'CHROME HEART', font: 'bungee', size: 28, color: '#34418a' },
@@ -312,7 +315,7 @@
     }),
 
     tpl('mixtape', 'Mixtape', 'y2k', 3, {
-      bgStyle: { palette: 'grape', pattern: 'waves' }, radius: 24,
+      bgStyle: { palette: 'lavender', pattern: 'waves' }, radius: 24,
       slot: { shape: 'round', borderWidth: 8, borderColor: '#f2e9ff', shadow: true, filter: 'vintage' },
       date: { font: 'mono', size: 28, color: '#4b2d8f' },
       caption: { text: 'our mixtape 🎵', font: 'pacifico', size: 30, color: '#4b2d8f' },
@@ -321,18 +324,18 @@
 
     /* ---------- 🌿 Alam & Segar ---------- */
     tpl('sunset', 'Sunset Peach', 'nature', 3, {
-      bgStyle: { palette: 'butter', pattern: 'stripes' }, radius: 24,
+      bgStyle: { palette: 'peach', pattern: 'stripes' }, radius: 24,
       slot: { shape: 'round', borderWidth: 8, borderColor: '#ffffff', shadow: true, filter: 'warm' },
-      date: { font: 'pacifico', size: 30, color: '#c2542f' },
-      caption: { text: 'sunset with you 🌅', font: 'pacifico', size: 28, color: '#c2542f' },
+      date: { font: 'pacifico', size: 30, color: '#a83d1c' },
+      caption: { text: 'sunset with you 🌅', font: 'pacifico', size: 28, color: '#a83d1c' },
       decor: trio('🌅', '☁️', { cs: 54, ss: 46, rot: 8 })
     }),
 
     tpl('lavender-field', 'Lavender Field', 'nature', 3, {
-      bgStyle: { palette: 'lavender', pattern: 'waves' }, radius: 30,
+      bgStyle: { palette: 'grape', pattern: 'waves' }, radius: 30,
       slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'fade' },
-      date: { font: 'playfair', size: 32, color: '#5b3fa8' },
-      caption: { text: 'lavender haze 💜', font: 'playfair', size: 30, color: '#5b3fa8' },
+      date: { font: 'playfair', size: 32, color: '#3d2580' },
+      caption: { text: 'lavender haze 💜', font: 'playfair', size: 30, color: '#3d2580' },
       decor: trio('💜', '🌷', { cs: 56, ss: 42, rot: 12 })
     }),
 
@@ -345,10 +348,10 @@
     }),
 
     tpl('cherry-blossom', 'Cherry Blossom', 'nature', 3, {
-      bgStyle: { palette: 'sakura', pattern: 'hearts' }, radius: 30,
+      bgStyle: { palette: 'sakura', pattern: 'bubbles' }, radius: 30,
       slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'pink' },
-      date: { font: 'playfair', size: 32, color: '#b8456c' },
-      caption: { text: 'sakura season 🌸', font: 'playfair', size: 30, color: '#b8456c' },
+      date: { font: 'playfair', size: 32, color: '#a5285a' },
+      caption: { text: 'sakura season 🌸', font: 'playfair', size: 30, color: '#a5285a' },
       decor: trio('🌸', '🌺', { cs: 62, ss: 42, rot: 14 })
     }),
 
@@ -370,7 +373,7 @@
     }),
 
     tpl('starry-night', 'Starry Night', 'dark', 3, {
-      bgStyle: { palette: 'mono', pattern: 'stars' }, radius: 20,
+      bgStyle: { palette: 'midnight', pattern: 'stars' }, radius: 20,
       slot: { shape: 'round', borderWidth: 8, borderColor: '#ffe9b0', shadow: true, filter: 'cool' },
       date: { font: 'playfair', size: 30, color: '#ffe9b0' },
       caption: { text: 'under the stars 🌟', font: 'playfair', size: 30, color: '#ffe9b0' },
@@ -389,26 +392,26 @@
     }),
 
     tpl('soft-linen', 'Soft Linen', 'minimal', 3, {
-      bgStyle: { palette: 'cream', pattern: 'grid' }, radius: 24,
+      bgStyle: { palette: 'butter', pattern: 'stripes' }, radius: 24,
       slot: { shape: 'round', borderWidth: 8, borderColor: '#ffffff', shadow: true, filter: 'fade' },
-      date: { font: 'playfair', size: 30, color: '#7a6a58' },
-      caption: { text: 'soft & simple 🌾', font: 'playfair', size: 30, color: '#7a6a58' },
+      date: { font: 'playfair', size: 30, color: '#6b5726' },
+      caption: { text: 'soft & simple 🌾', font: 'playfair', size: 30, color: '#6b5726' },
       decor: trio('🌾', '🍃', { cs: 52, ss: 38, rot: 10 })
     }),
 
     tpl('pastel-grid', 'Pastel Grid', 'minimal', 3, {
-      bgStyle: { palette: 'lavender', pattern: 'grid' }, radius: 20,
+      bgStyle: { palette: 'candy', pattern: 'grid' }, radius: 20,
       slot: { shape: 'round', borderWidth: 8, borderColor: '#ffffff', shadow: false, filter: 'fade' },
-      date: { font: 'mono', size: 28, color: '#5b4bb5' },
-      caption: { text: 'pastel mood ✨', font: 'quicksand', size: 28, color: '#5b4bb5' },
+      date: { font: 'mono', size: 28, color: '#5b3fa8' },
+      caption: { text: 'pastel mood ✨', font: 'quicksand', size: 28, color: '#5b3fa8' },
       decor: trio('✨', '🫧', { cs: 52, ss: 38, rot: 10 })
     }),
 
     tpl('beige-aesthetic', 'Beige Aesthetic', 'minimal', 3, {
       bgStyle: { palette: 'cocoa', pattern: 'none' }, radius: 22,
       slot: { shape: 'round', borderWidth: 10, borderColor: '#fffaf3', shadow: true, filter: 'vintage' },
-      date: { font: 'playfair', size: 30, color: '#6b4f38' },
-      caption: { text: 'cozy vibes 🕊️', font: 'playfair', size: 30, color: '#6b4f38' },
+      date: { font: 'playfair', size: 30, color: '#5f4632' },
+      caption: { text: 'cozy vibes 🕊️', font: 'playfair', size: 30, color: '#5f4632' },
       decor: trio('🕊️', '🤎', { cs: 52, ss: 38, rot: 10 })
     }),
 
@@ -422,10 +425,10 @@
     }),
 
     tpl('anniversary', 'Happy Anniversary', 'season', 3, {
-      bgStyle: { palette: 'peach', pattern: 'hearts' }, radius: 30,
+      bgStyle: { palette: 'peach', pattern: 'waves' }, radius: 30,
       slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'warm' },
-      date: { font: 'playfair', size: 32, color: '#b0562f' },
-      caption: { text: 'happy anniversary 💍', font: 'playfair', size: 30, color: '#b0562f' },
+      date: { font: 'playfair', size: 32, color: '#a83d1c' },
+      caption: { text: 'happy anniversary 💍', font: 'playfair', size: 30, color: '#a83d1c' },
       decor: trio('💍', '🥂', { cs: 58, ss: 42, rot: 10 })
     }),
 
@@ -447,18 +450,18 @@
 
     /* ---------- 💑 Pasangan ---------- */
     tpl('couple-heart', 'Couple Heart', 'couple', 3, {
-      bgStyle: { palette: 'rose', pattern: 'hearts' }, radius: 30,
+      bgStyle: { palette: 'candy', pattern: 'hearts' }, radius: 30,
       slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'pink' },
-      date: { font: 'pacifico', size: 32, color: '#b3244c' },
-      caption: { text: 'you & me 💕', font: 'pacifico', size: 32, color: '#b3244c' },
+      date: { font: 'pacifico', size: 32, color: '#a8246e' },
+      caption: { text: 'you & me 💕', font: 'pacifico', size: 32, color: '#a8246e' },
       decor: trio('💑', '💗', { cs: 62, ss: 42, rot: 12 })
     }),
 
     tpl('couple-kiss', 'Couple Kiss', 'couple', 3, {
-      bgStyle: { palette: 'blush', pattern: 'dots' }, radius: 30,
+      bgStyle: { palette: 'rose', pattern: 'dots' }, radius: 30,
       slot: { shape: 'round', borderWidth: 10, borderColor: '#ffffff', shadow: true, filter: 'warm' },
-      date: { font: 'pacifico', size: 30, color: '#d2547d' },
-      caption: { text: 'mwah! 💋', font: 'pacifico', size: 32, color: '#d2547d' },
+      date: { font: 'pacifico', size: 30, color: '#9c1c47' },
+      caption: { text: 'mwah! 💋', font: 'pacifico', size: 32, color: '#9c1c47' },
       decor: trio('💋', '❤️', { cs: 60, ss: 42, rot: 12 })
     }),
 
@@ -471,18 +474,18 @@
     }),
 
     tpl('couple-holding', 'Holding Hands', 'couple', 3, {
-      bgStyle: { palette: 'cream', pattern: 'grid' }, radius: 24,
+      bgStyle: { palette: 'sky', pattern: 'grid' }, radius: 24,
       slot: { shape: 'round', borderWidth: 8, borderColor: '#ffffff', shadow: true, filter: 'fade' },
-      date: { font: 'playfair', size: 30, color: '#6b4f38' },
-      caption: { text: 'hand in hand 🤝', font: 'playfair', size: 30, color: '#6b4f38' },
+      date: { font: 'playfair', size: 30, color: '#264b96' },
+      caption: { text: 'hand in hand 🤝', font: 'playfair', size: 30, color: '#264b96' },
       decor: trio('🤝', '💍', { cs: 56, ss: 40, rot: 10 })
     }),
 
     tpl('couple-movie', 'Movie Date', 'couple', 3, {
-      bgStyle: { palette: 'lavender', pattern: 'stars' }, radius: 26,
-      slot: { shape: 'round', borderWidth: 8, borderColor: '#ffffff', shadow: true, filter: 'cool' },
-      date: { font: 'quicksand', size: 30, color: '#4b3a9a' },
-      caption: { text: 'movie night 🍿', font: 'quicksand', size: 30, color: '#4b3a9a' },
+      bgStyle: { palette: 'neon', pattern: 'grid' }, radius: 26,
+      slot: { shape: 'round', borderWidth: 8, borderColor: '#66f2ff', shadow: true, filter: 'cool' },
+      date: { font: 'quicksand', size: 30, color: '#8df6ff' },
+      caption: { text: 'movie night 🍿', font: 'quicksand', size: 30, color: '#8df6ff' },
       decor: trio('🍿', '🎬', { cs: 58, ss: 42, rot: 12 })
     }),
 

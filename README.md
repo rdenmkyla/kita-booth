@@ -8,7 +8,7 @@ Photobooth online **100% gratis** buat kalian berdua yang lagi LDR. Berdua beda 
 - **Foto nggak disimpan di server mana pun.** Foto dan frame cuma "lewat" sebentar, langsung hilang setelah sesi/room ditutup.
 - **Tanpa desain berhak cipta.** Semua 4 frame bawaan digambar sendiri pakai Canvas.
 
-> **Status:** sudah dites end-to-end di Chrome untuk **Mode Solo**, **Mode lokal (2 tab)**, **Mode online lewat proyek Supabase sungguhan** (bikin room, gabung, sinkron frame & tanggal dua arah, sesi pose, retake 1 pose dari dua sisi, unduh PNG 1080×2700, kirim frame custom 7 potongan, pasangan keluar lalu gabung lagi), halaman **Pilih Frame** (38 frame: 4 bawaan + 34 template pilihan dengan 8 kategori + pencarian + acak yang tidak reset saat klik template & cuma satu kartu terpilih, thumbnail polos tanpa badge, preview strip dengan badge A1–B3 di dalam tiap kotak, semua frame 3 pose simetris lega; di HP preview ringkas di atas, kategori satu baris geser, dan tombol Lanjut Foto nempel bawah layar), sesi foto ramping (kotak panduan kamera 3:4 persis sama dengan area foto yang diambil, di tengah, badge kolom, countdown fix 5 detik, retake, konfirmasi sebelum keluar kalau strip belum diunduh), **Mode Solo** (3 pose dalam satu kolom tanpa kolom B), bagikan/simpan, animasi halus & ramah reduced-motion, PWA/offline shell, link undangan room, dan latar hati melayang di halaman awal. Editor frame custom & galeri strip lokal sudah dicabut dari UI — frame lama tetap bisa dipilih.
+> **Status (v13):** sudah dites end-to-end di Chrome untuk **Mode Solo**, **Mode lokal (2 tab)**, dan **Mode online lewat proyek Supabase sungguhan** (bikin room, gabung lewat handshake berpasangan, sinkron frame & tanggal dua arah, sesi pose, retake 1 pose dari dua sisi, unduh PNG 1080×2700, kirim frame custom 7 potongan, pasangan keluar lalu gabung lagi, **orang ketiga yang tahu kode room ditolak "Room sudah penuh"**, pesan dari pengirim asing diabaikan). Halaman **Pilih Frame**: 38 frame (4 bawaan + 34 template, 8 kategori, pencarian, acak yang tidak reset saat klik template & cuma satu kartu terpilih), thumbnail lebih besar dengan palet warna yang lebih tegas & beragam, dummy preview polos tanpa ikon musik (cuma badge A1–B3 di dalam tiap kotak), di HP preview ringkas (strip di kiri, info di kanan) sehingga galeri frame langsung kelihatan di layar pertama, kategori satu baris geser, tombol Lanjut Foto nempel bawah layar, teks kecil lebih gelap biar kebaca. Sesi foto: kotak panduan kamera 3:4 persis area foto, di tengah, countdown fix 5 detik, retake, konfirmasi sebelum keluar kalau strip belum diunduh. **Mode Solo** 3 pose satu kolom tanpa kolom B, bagikan/simpan, animasi halus & ramah reduced-motion, PWA/offline shell, link undangan room, latar hati melayang. Kode dipecah jadi modul kecil (`state`, `ui`, `transfer`, `preview`, `session`, `main`) tanpa build tool. Editor frame custom & galeri strip lokal sudah dicabut dari UI — frame lama tetap bisa dipilih.
 
 **Link:**
 - 🌐 Situs online: <https://kita-booth.netlify.app>
@@ -36,10 +36,11 @@ Photobooth online **100% gratis** buat kalian berdua yang lagi LDR. Berdua beda 
 
 | Fitur | Keterangan |
 | --- | --- |
-| Mode online (2 perangkat) | Pembuat room dapat kode 8 karakter (contoh `ABCD-2345`), pasangan tinggal gabung pakai kode itu. Di header ada tombol **🔗 Link** buat menyalin link undangan (`?room=KODE`) — pasangan tinggal klik, kode langsung terisi. |
+| Mode online (2 perangkat) | Pembuat room dapat kode 8 karakter (contoh `ABCD-2345`), pasangan tinggal gabung pakai kode itu. Di header ada tombol **🔗 Link** buat menyalin link undangan (`?room=KODE`) — pasangan tinggal klik, kode langsung terisi. Room dikunci buat **2 orang**: tamu pertama diangkat lewat handshake ECDH + token acak, tamu berikutnya ditolak dengan pesan "Room sudah penuh". |
+| Keamanan room | Channel aman pakai topik `room:sec:KODE:TOKEN` (token acak 192-bit, dibungkus ECDH P-256 + AES-GCM), jadi orang yang cuma tahu kode room nggak bisa ikut membaca frame/foto. Pesan cuma diterima dari sid pasangan yang sah; pengirim asing dibuang. Di Supabase dicoba channel **privat** (`private: true`, butuh RLS `realtime.messages` — SQL-nya ada di bagian [Keamanan](#keamanan)); kalau RLS belum dipasang, otomatis pakai channel publik bertoken acak. |
 | Alur photobooth | **Masuk → Pilih Frame → Foto → Download.** Setelah masuk room (atau Solo), kamu mendarat di halaman **Pilih Frame**: grid semua frame di kiri, preview besar di kanan. Klik frame langsung berubah preview-nya, lalu **Lanjut Foto →**. Di halaman foto ada tombol kecil **← Ganti Frame** buat balik (nggak bisa pas sesi jalan). |
 | Halaman awal | Judul + satu kartu form di tengah (tanpa gambar frame di sampingnya), dengan latar hati pink lembut yang melayang pelan di belakang kartu (otomatis mati kalau perangkat minta gerakan dikurangi). |
-| Preview Pilih Frame | Strip utuh dengan foto dummy warna-warni yang bersih (persis kayak hasil akhirnya, termasuk caption & tanggal frame) + badge **A1–A3 / B1–B3** yang ukurannya ikut besar kotak di layar, jadi nggak kebesaran di HP. Di mode berdua ada label **A = kamu** (kiri) dan **B = pasangan** (kanan); di mode solo cuma **A = kamu**. Thumbnail galeri sengaja polos tanpa badge biar nggak rame. Daftar frame ikut scroll halaman (bukan scroll internal), filter kategori wrap penuh nggak kepotong. |
+| Preview Pilih Frame | Strip utuh dengan foto dummy polos berwarna sesuai palet frame (tanpa ikon musik/emoji; persis kayak hasil akhirnya, termasuk caption & tanggal frame) + badge **A1–A3 / B1–B3** yang ukurannya ikut besar kotak di layar, jadi nggak kebesaran di HP. Di mode berdua ada label **A = kamu** (kiri) dan **B = pasangan** (kanan); di mode solo cuma **A = kamu**. Thumbnail galeri sengaja polos tanpa badge, ukurannya diperbesar (sampai 108px di desktop, ±96px di HP) dan tiap template punya kombinasi palet + pola yang beda biar 38 frame gampang dibedain. Di HP kartu preview ringkas: strip di kiri, nama + info di kanan, jadi galeri frame langsung kelihatan di layar pertama. Daftar frame ikut scroll halaman (bukan scroll internal), kategori satu baris geser. |
 | Semua frame 3 pose | Nggak ada lagi pilihan jumlah foto — semua frame (bawaan, template, custom lama) dinormalisasi ke **3 pose × 2 kolom** yang simetris & rapi di tengah strip untuk mode berdua, dan **3 pose × 1 kolom (A saja)** untuk mode solo. Tombol Mulai selalu **Mulai 3 Pose**. |
 | Pose serentak | Countdown **selalu 5 detik** buat semua pose & kedua perangkat; semua frame 3 pose. |
 | Retake 1 pose | Setelah sesi selesai, klik kotak di preview strip lalu **Ulangi pose**. Di mode online, pasangan otomatis ikut motret ulang (kamu bisa minta pasangan mengulang kotaknya, atau minta dia menemani hitung mundur saat kamu mengulang). |
@@ -47,9 +48,9 @@ Photobooth online **100% gratis** buat kalian berdua yang lagi LDR. Berdua beda 
 | Caption & tanggal | Stempel tanggal otomatis (bisa dimatikan di halaman Pilih Frame) + caption bawaan tiap frame tampil di strip. Pilihan tanggal & frame ikut tersinkron ke pasangan. |
 | Overlay kamera | Panduan bentuk & bingkai kotak yang lagi difoto **selalu nyala** di atas video kamera, mengikuti bingkai frame yang aktif — biar posisimu pas di tengah. |
 | 4 frame bawaan | Strawberry Milk, Coquette Bow, Y2K Chrome, Korean Clean 4-Cut. Semua digambar orisinal dengan Canvas. |
-| 34 template pilihan | **8 kategori**: 💗 Manis Pink (5), 🧸 Cute & Lucu (4), 💿 Y2K & Retro (4), 🌿 Alam & Segar (4), 🌙 Elegan Gelap (3), 🤍 Minimal & Polos (4), 🎉 Momen Spesial (4), 💑 Pasangan (6) — mulai dari Love Letter, Cherry Love, Cute Bear, Bunny Hop, Cat Cafe, Chrome Heart, Sunset Peach, Midnight Rose, Clean White, Valentine, sampai Couple Heart & Coffee Date. Kurasi ulang khusus buat berdua: yang dobel atau bertema anak-anak dibuang. Ada **pencarian** (mis. `bear`, `y2k`, `valentine`, `pasangan`) dan tombol **🎲 Acak**. Sekali klik langsung jadi frame aktif (tersimpan sebagai frame custom `tpl-…` dan terkirim ke pasangan di mode room). |
+| 34 template pilihan | **8 kategori**: 💗 Manis Pink (5), 🧸 Cute & Lucu (4), 💿 Y2K & Retro (4), 🌿 Alam & Segar (4), 🌙 Elegan Gelap (3), 🤍 Minimal & Polos (4), 🎉 Momen Spesial (4), 💑 Pasangan (6) — mulai dari Love Letter, Cherry Love, Cute Bear, Bunny Hop, Cat Cafe, Chrome Heart, Sunset Peach, Midnight Rose, Clean White, Valentine, sampai Couple Heart & Coffee Date. Kurasi ulang khusus buat berdua: yang dobel atau bertema anak-anak dibuang. 17 palet warna yang lebih tegas (pink manis, mawar, sakura, peach, lavender, mint, biru langit, laut, kuning mentega, krem, cokelat, anggur, hutan, permen, malam elegan, neon, biru malam) dipadu pola yang lebih kentara, jadi tiap kategori punya warna khas. Ada **pencarian** (mis. `bear`, `y2k`, `valentine`, `pasangan`) dan tombol **🎲 Acak**. Sekali klik langsung jadi frame aktif (tersimpan sebagai frame custom `tpl-…` dan terkirim ke pasangan di mode room). |
 | Mode Solo | Buat tes cepat atau kalau mau foto sendiri. Semua frame (bawaan maupun template) tetap bisa dipilih, tapi tampil sebagai **3 pose dalam satu kolom** (hanya A, tanpa kolom B) — jadi bisa foto sendiri lengkap 3 pose lalu unduh strip 1080×2700. |
-| Mode lokal | Tanpa Supabase: `Buat Room` / `Gabung` jalan lewat `BroadcastChannel` — cuma buat 2 tab di browser yang sama. |
+| Mode lokal | Tanpa Supabase: `Buat Room` / `Gabung` jalan lewat `BroadcastChannel` — cuma buat 2 tab di browser yang sama, dengan handshake & batas 2 orang yang sama seperti mode online. |
 | Kamera | Mirror on/off, ganti kamera depan/belakang (kalau perangkat mendukung), overlay panduan selalu nyala, fallback pesan ramah kalau kamera diblokir (termasuk browser dalam aplikasi seperti Instagram/TikTok). |
 | PWA / offline | Bisa di-install ke home screen (Android/desktop) lewat menu browser; shell aplikasi (HTML/CSS/JS/font/ikon) di-cache service worker jadi tetap kebuka walau internet putus (room online & Supabase tetap butuh internet). |
 | Tahan gangguan | Foto pakai ack + retry otomatis, frame custom dikirim per-chunk dengan konfirmasi, kalau koneksi putus strip yang sudah jadi tetap bisa diunduh. |
@@ -91,8 +92,9 @@ Cukup sekali, sekitar 5 menit. Tidak perlu bikin tabel apa pun untuk fitur inti.
    ```
 
 5. Simpan. Muat ulang halaman: tulisan di lobby berubah jadi *"Room online siap ✨"*.
+6. **Kunci channel room (sekali, ± 1 menit):** buka **SQL Editor → New query**, tempel blok SQL di bagian [Keamanan → Channel privat Supabase](#channel-privat-supabase-wajib-buat-keamanan-penuh) di bawah, lalu **Run**. Tanpa langkah ini room tetap jalan pakai channel publik bertoken acak; setelah SQL dijalankan, aplikasi otomatis pindah ke channel **privat** (`private: true`) dalam ± 5 menit (atau langsung setelah muat ulang/hapus cache situs).
 
-> Di salinan repo ini `js/config.js` **sudah terisi** proyek Supabase-nya, jadi kalau kamu pakai proyek yang sama, langkah 1–5 di atas tidak perlu diulang.
+> Di salinan repo ini `js/config.js` **sudah terisi** proyek Supabase-nya, jadi kalau kamu pakai proyek yang sama, langkah 1–5 di atas tidak perlu diulang — tinggal langkah 6 kalau belum pernah dijalankan.
 
 Catatan:
 
@@ -223,7 +225,7 @@ Catatan:
 
 1. Berdua buka alamat website.
 2. **Pembuat room** (boleh siapa saja): isi nama → **Buat Room** → salin kode 8 karakter → kirim ke pasangan.
-3. **Pasangan**: isi nama → tempel kode di kolom `KODE ROOM` → **Gabung**. Kalau muncul "Pembuat room terputus", cek kodenya atau pastikan pembuat room masih membuka room-nya.
+3. **Pasangan**: isi nama → tempel kode di kolom `KODE ROOM` → **Gabung**. Kalau muncul "Room nggak ketemu", cek kodenya atau pastikan pembuat room masih membuka room-nya. Room cuma buat 2 orang: kalau ada orang ketiga yang tahu kodenya, dia ditolak dengan pesan "Room sudah penuh — maksimal 2 orang".
 4. Begitu badge hijau (*Terhubung · Nama*) muncul, kalian mendarat di halaman **Pilih Frame**: klik frame buat lihat preview-nya (strip jadi + label kolom A/B), matikan stempel tanggal kalau mau, lalu tekan **Lanjut Foto →**. Pilihan frame & tanggal langsung diikuti sisi lain.
 5. Di halaman foto, **pembuat room** menekan **Mulai 3 Pose**. Hitungan mundur **5 detik** jalan serentak di dua layar (overlay panduan selalu nyala dan selalu di tengah), lalu jepret pose 1, jeda sebentar, lanjut sampai semua kotak terisi. Tamu yang masih di halaman Pilih Frame otomatis dibawa ke halaman foto begitu sesi dimulai.
 6. Setelah selesai: cek strip di panel **Hasil Strip**, lalu tekan **⬇ Unduh PNG** atau **📤 Bagikan / Simpan** (di HP: menu share → Simpan ke Galeri / aplikasi lain; kalau browser belum mendukung, file otomatis diunduh). Nama file: kita-booth-TANGGAL-nama-kode.png. Kurang pas? **← Ganti Frame** buat balik ke Pilih Frame kapan saja (nggak bisa pas sesi jalan).
@@ -288,9 +290,14 @@ photobooth/
 │   ├── frame-store.js          # simpan/muat frame custom (tpl-…) di IndexedDB; store strip lama tidak dipakai UI lagi
 │   ├── strip.js                # penyusun strip 1080×2700 (frame + foto + caption + tanggal + overlay kamera)
 │   ├── camera.js               # akses kamera, mirror, kompresi JPEG
-│   ├── room.js                 # transport room: Supabase Realtime / BroadcastChannel
+│   ├── state.js                # state bersama + helper kecil (storage, frame aktif, slot, mode solo/pasangan)
+│   ├── room.js                 # transport room aman: lobby handshake ECDH + channel bertoken (Supabase privat/fallback publik, BroadcastChannel lokal)
 │   ├── template-gallery.js     # galeri halaman Pilih Frame: cari, kategori, acak, thumbnail cache
-│   └── main.js                 # alur utama: lobby → Pilih Frame → sesi pose (countdown 5, retake) → unduh/bagikan
+│   ├── ui.js                   # tampilan: pindah view, overlay kamera, panel status, tombol, toast error room, hati lobby
+│   ├── transfer.js             # kirim frame custom per-potongan + kirim foto andal (ack/retry)
+│   ├── preview.js              # halaman Pilih Frame: galeri, dummy preview, badge A/B, pilih & sinkron frame
+│   ├── session.js              # sesi foto: bikin/gabung/keluar room, kamera, countdown 5 detik, retake, unduh/bagikan
+│   └── main.js                 # perakit: inisialisasi, binding tombol, API PB.App (tanpa logika alur)
 ├── vendor/
 │   └── supabase.js             # supabase-js (disimpan lokal biar nggak tergantung CDN)
 ├── .github/workflows/keepalive.yml  # ping Supabase tiap 3 hari (opsional)
@@ -303,7 +310,9 @@ Font diambil dari Google Fonts (`Bungee`, `Pacifico`, `Playfair Display`, `Quick
 
 ## Batasan & hal yang perlu diketahui
 
-- **Foto sesi nggak pernah di-upload ke server.** Supabase cuma meneruskan pesan (broadcast) dan status hadir (presence). Frame custom (	pl-… + frame lama) cuma hidup di IndexedDB perangkatmu; galeri strip lokal sudah dihapus dari UI. Kalau satu sisi keluar sebelum sempat mengunduh strip sesi, foto di sisi itu hilang dari sesi.
+- **Foto sesi nggak pernah di-upload ke server.** Supabase cuma meneruskan pesan (broadcast) dan status hadir (presence) di channel room; nggak ada tabel/storage yang menyimpan foto, nama, atau frame. Frame custom (`tpl-…` + frame lama) cuma hidup di IndexedDB perangkatmu; galeri strip lokal sudah dihapus dari UI. Kalau satu sisi keluar sebelum sempat mengunduh strip sesi, foto di sisi itu hilang dari sesi.
+- **Room maksimal 2 orang.** Pembuat room cuma mengangkat satu tamu pertama; tamu berikutnya ditolak (`room-full`). Kalau tamu yang diangkat keluar/menutup tab, slotnya dilepas otomatis dalam ± 3–7 detik, jadi pasangan tetap bisa gabung ulang. Kalau mau "reset" room, pembuat room tinggal keluar lalu **Buat Room** lagi (kode baru).
+- **Channel privat butuh RLS `realtime.messages`.** Tanpa SQL di bagian [Keamanan](#keamanan), aplikasi memakai channel publik bertopik token acak (lihat penjelasan di sana). Setelah SQL dijalankan, channel privat aktif otomatis.
 - **Batas paket gratis Supabase:** payload broadcast maks **256 KB** per pesan, 100 pesan/detik, 200 koneksi bersamaan. Aplikasi ini menyesuaikan: tiap foto dikompres di bawah ±195.000 karakter (sekitar 146 KB), frame custom dikirim dalam potongan 120.000 karakter. Untuk pemakaian berdua, kuotanya sangat longgar.
 - **Proyek gratis Supabase di-pause setelah 7 hari tanpa aktivitas.** Pesan error di aplikasi sudah mengarahkan ke tombol *Resume project*.
 - **Kamera butuh HTTPS atau localhost.** Di browser dalam aplikasi (Instagram, TikTok, Line, dll.) kamera & unduhan sering diblokir; aplikasi mendeteksi ini dan menyarankan buka di Chrome/Safari.
@@ -322,7 +331,10 @@ Font diambil dari Google Fonts (`Bungee`, `Pacifico`, `Playfair Display`, `Quick
 | --- | --- |
 | "Kamera nggak ketemu di perangkat ini" / "Izin kamera ditolak" | Browser belum diizinkan pakai kamera. Klik ikon kunci/kamera di address bar → izinkan kamera → muat ulang atau ketuk area kamera buat coba lagi. Pastikan alamatnya `https://` atau `localhost`/`127.0.0.1`. |
 | Kamera kebuka tapi hitam / nggak ada gambar | Coba **Ganti Kamera**; tutup aplikasi lain yang lagi pakai kamera; di laptop cek apakah kamera ditutup fisik (webcam shutter). |
-| "Room nggak ketemu" padahal kode benar | Pastikan pembuat room masih membuka room-nya (jangan refresh/keluar) dan kodenya 8 karakter (`XXXX-XXXX`). Di mode online, beri jeda sebentar lalu coba **Gabung** lagi. |
+| "Room nggak ketemu" padahal kode benar | Pastikan pembuat room masih membuka room-nya (jangan refresh/keluar) dan kodenya 8 karakter (`XXXX-XXXX`). Di mode online, beri jeda sebentar lalu coba **Gabung** lagi. Kalau sebelumnya ada tamu lain yang sempat masuk lalu keluar, tunggu ± 5–7 detik sampai slot tamu dilepas. |
+| "Room sudah penuh — maksimal 2 orang" | Room memang cuma buat 2 orang (pembuat room + 1 tamu). Orang ketiga yang tahu kodenya sengaja ditolak dan nggak menerima frame/foto apa pun. Minta pembuat room keluar lalu **Buat Room** baru buat sesi berikutnya. |
+| Console menulis "channel privat belum diizinkan — pakai channel publik bertoken acak" | Proyek Supabase belum punya policy RLS untuk `realtime.messages`. Room tetap jalan (aman dari orang yang cuma tahu kode karena pakai token acak + handshake), tapi biar channel-nya benar-benar privat di level Supabase, jalankan blok SQL di bagian [Keamanan](#channel-privat-supabase-wajib-buat-keamanan-penuh). Setelah itu tunggu ± 5 menit atau muat ulang halaman. |
+| "Room online lagi dikunci buat keamanan…" | Channel privat ditolak Supabase dan fallback publik juga gagal. Cek `js/config.js` (URL + anon key benar), pastikan proyek nggak di-pause, lalu muat ulang. |
 | "Gagal nyambung ke layanan room" + pesan pause | Proyek Supabase mungkin di-pause atau URL/key salah. Buka dashboard Supabase → **Resume project**; cek ulang `js/config.js` (URL harus diawali `https://`). |
 | Tombol Buat Room jalan di Mode lokal padahal sudah isi config | Cek `js/config.js` tidak ada salah ketik/spasi; URL harus lengkap `https://...supabase.co`; muat ulang halaman (Ctrl+F5). Pastikan URL tidak sedang memakai `?local=1`. |
 | Pasangan masuk tapi frame custom nggak muncul | Lihat status di bawah toggle tanggal (mis. "Mengirim frame… 3/5"). Kalau gagal, ekspor `.pbframe` dari daftar frame tersimpan dan minta pasangan **Impor .pbframe**. |
@@ -337,9 +349,49 @@ Font diambil dari Google Fonts (`Bungee`, `Pacifico`, `Playfair Display`, `Quick
 
 ## Keamanan
 
+### Room cuma buat berdua
+
+- **Maksimal 2 orang per room.** Pembuat room (host) cuma mengangkat **satu tamu pertama** yang mengirim `join-request` di topik lobby (`room:lobby:KODE`). Tamu berikutnya dibalas `room-deny` dan di aplikasi muncul pesan "Room sudah penuh — maksimal 2 orang"; mereka nggak pernah dapat token channel aman, jadi nggak bisa membaca frame, foto, atau sinkronisasi apa pun.
+- **Handshake ECDH + token acak.** Tamu bikin pasangan kunci ECDH P-256 sekali pakai dan mengirim kunci publiknya di `join-request`. Host bikin token acak 192-bit, membungkusnya dengan AES-GCM (kunci hasil ECDH), lalu mengirim `room-admit` ke tamu itu saja. Semua pesan aplikasi (presence, pilih frame, foto, retake, dll.) lewat topik channel aman **`room:sec:KODE:TOKEN`** — orang yang cuma tahu kode room nggak tahu tokennya, jadi nggak bisa ikut membaca.
+- **Pesan dari pengirim asing dibuang.** Host cuma menerima pesan di channel aman dari `sid` tamu yang diangkat; tamu cuma menerima pesan dari `sid` host yang mengangkatnya (dan cuma mengangkat host yang terdaftar di presence lobby). Pesan dengan `from` lain diabaikan, presence asing nggak mengubah pasangan.
+- **Tamu cuma menerima `room-admit`/`room-deny` dari host di lobby**, lalu langsung menutup lobby setelah diangkat. Kalau tamu nggak muncul di channel aman dalam ± 6,5 detik, host melepas slotnya; kalau tamu hilang ± 3 detik, host menandai pasangan terputus dan siap menerima tamu lagi.
+- **Kode room tetap rahasia undangan.** Kode 8 karakter dari alfabet 32 huruf/angka (tanpa `I`, `O`, `0`, `1`) sulit ditebak, tapi siapa pun yang tahu kode dan **lebih dulu** mengirim `join-request` bisa mengambil slot tamu. Bagikan kode/link undangan cuma ke pasanganmu; kalau bocor, pembuat room tinggal keluar lalu **Buat Room** baru (kode & token baru).
+- **Mode lokal (`?local=1`)** pakai protokol, ECDH, token, dan batas 2 tab yang sama lewat `BroadcastChannel`.
+
+### Channel privat Supabase (wajib buat keamanan penuh)
+
+Aplikasi mencoba membuat channel Supabase dengan `private: true`. Supaya diizinkan, pasang policy RLS di `realtime.messages` (sekali saja):
+
+1. Buka Supabase Dashboard → **SQL Editor** → **New query**.
+2. Tempel dan **Run**:
+
+   ```sql
+   -- Channel privat kita·booth: anon key cuma boleh baca/tulis topik room:*
+   -- (lobby: room:lobby:KODE, channel aman: room:sec:KODE:TOKEN)
+   alter table realtime.messages enable row level security;
+
+   drop policy if exists "kita-booth baca channel room" on realtime.messages;
+   create policy "kita-booth baca channel room"
+     on realtime.messages for select
+     to anon, authenticated
+     using (realtime.topic() like 'room:%');
+
+   drop policy if exists "kita-booth kirim channel room" on realtime.messages;
+   create policy "kita-booth kirim channel room"
+     on realtime.messages for insert
+     to anon, authenticated
+     with check (realtime.topic() like 'room:%');
+   ```
+
+3. Tunggu ± 5 menit (status channel privat di-cache 5 menit di browser) atau muat ulang/hapus cache situs. Kalau berhasil, nggak ada lagi pesan fallback di console dan channel aman berjalan sebagai channel privat.
+
+**Kalau SQL belum dipasang:** Supabase menolak channel privat (`CHANNEL_ERROR: Unauthorized …`), lalu aplikasi otomatis pindah ke channel **publik** dengan topik `room:sec:KODE:TOKEN` yang sama (token tetap acak & nggak bisa ditebak dari kode room; pesan dari sid asing tetap dibuang). Bedanya: di level Supabase, channel publik bisa di-subscribe siapa pun yang tahu topik lengkapnya — topik itu cuma diketahui host & tamu yang diangkat lewat handshake ECDH, tapi belum dikunci oleh RLS. Jalankan SQL di atas buat mengunci penuh.
+
+### Lain-lain
+
 - `SUPABASE_ANON_KEY` (atau publishable key) **memang dirancang publik** dan aman berada di `js/config.js` repo publik. Kunci ini cuma bisa melakukan hal-hal yang diizinkan aturan RLS.
 - **Jangan pernah** menempel `service_role` / secret key di file mana pun di repo ini, di secret GitHub Actions, atau di chat.
-- Fitur inti tidak memakai tabel/storage Supabase sama sekali; tidak ada data foto/nama yang tersimpan di database.
-- Kode room bersifat acak (8 karakter dari alfabet 32 huruf/angka tanpa karakter mirip seperti `I`, `O`, `0`, `1`), jadi sulit ditebak orang lain. Room tetap bersifat publik untuk siapa pun yang tahu kodenya — jangan bagikan kode ke orang yang bukan pasanganmu.
+- Fitur inti tidak memakai tabel/storage Supabase sama sekali; tidak ada data foto/nama yang tersimpan di database. Foto, frame, dan pesan cuma lewat broadcast (ephemeral) di channel room.
+- `crypto.subtle` (WebCrypto) butuh HTTPS atau `localhost`/`127.0.0.1`. Di konteks yang nggak aman, aplikasi jatuh ke token polos tanpa ECDH — jadi selalu buka lewat HTTPS/localhost.
 
 Selamat foto-fotoan berdua! 📸💕

@@ -4,7 +4,7 @@
  * - Request ke Supabase / pihak lain TIDAK pernah di-cache (room online tetap butuh internet).
  * - Strategi: network-first buat halaman & skrip (biar update langsung kepakai), cache-first buat aset statis.
  */
-const VERSION = 'kita-booth-v12';
+const VERSION = 'kita-booth-v13';
 const SHELL = [
   './',
   './index.html',
@@ -17,8 +17,13 @@ const SHELL = [
   './js/frame-store.js',
   './js/strip.js',
   './js/camera.js',
+  './js/state.js',
   './js/room.js',
   './js/template-gallery.js',
+  './js/ui.js',
+  './js/transfer.js',
+  './js/preview.js',
+  './js/session.js',
   './js/main.js',
   './vendor/supabase.js',
   './icons/icon-192.png',

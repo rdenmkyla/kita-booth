@@ -82,7 +82,7 @@
     ctx.fillRect(0, 0, W, H);
     if (pat === 'none') return;
 
-    const dark = pal.id === 'mono' || pal.id === 'neon';
+    const dark = pal.id === 'mono' || pal.id === 'neon' || pal.id === 'midnight';
     const rnd = mulberry(hashStr(pal.id + '|' + pat));
     ctx.save();
 
@@ -106,13 +106,13 @@
     } else if (pat === 'gingham') {
       const step = 96 * u, bar = 34 * u;
       ctx.fillStyle = pal.accent;
-      ctx.globalAlpha = dark ? 0.10 : 0.16;
+      ctx.globalAlpha = dark ? 0.14 : 0.24;
       for (let x = 0; x < W; x += step) ctx.fillRect(x, 0, bar, H);
       for (let y = 0; y < H; y += step) ctx.fillRect(0, y, W, bar);
     } else if (pat === 'grid') {
       ctx.strokeStyle = pal.accent;
-      ctx.globalAlpha = dark ? 0.22 : 0.30;
-      ctx.lineWidth = 2.5 * u;
+      ctx.globalAlpha = dark ? 0.30 : 0.42;
+      ctx.lineWidth = 3 * u;
       const step = 72 * u;
       ctx.beginPath();
       for (let x = step; x < W; x += step) { ctx.moveTo(x, 0); ctx.lineTo(x, H); }
@@ -160,7 +160,7 @@
     } else if (pat === 'checker') {
       const step = 72 * u;
       ctx.fillStyle = pal.accent;
-      ctx.globalAlpha = dark ? 0.10 : 0.13;
+      ctx.globalAlpha = dark ? 0.16 : 0.22;
       for (let y = 0, row = 0; y < H; y += step, row++) {
         for (let x = (row % 2) * step; x < W; x += step * 2) ctx.fillRect(x, y, step, step);
       }
@@ -180,7 +180,7 @@
       }
     } else if (pat === 'waves') {
       ctx.strokeStyle = pal.accent;
-      ctx.globalAlpha = dark ? 0.25 : 0.32;
+      ctx.globalAlpha = dark ? 0.32 : 0.44;
       ctx.lineWidth = 5 * u;
       ctx.lineCap = 'round';
       const amp = 16 * u, wl = 170 * u;
