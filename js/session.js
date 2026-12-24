@@ -347,7 +347,7 @@
       void el.offsetWidth;
       el.classList.add('pop');
       sfxBeep(560 + (sec - n) * 70, 0.08);
-      await sleep(700);
+      await sleep(1000); // 1 detik per angka → hitungan pas 5 detik
     }
     el.classList.add('hidden');
   }
@@ -685,7 +685,10 @@
     const sel = state.retakeSel;
     if (!sel) return;
     const side = S.retakeShooter(sel.who);
-    if (!state.cameraReady) { U.toast('Kamera belum siap.', 'error'); return; }
+    const mine = side === S.mySide();
+    // kamera cuma perlu kalau yang diulang kotak kita sendiri; minta pasangan
+    // mengulang kotaknya tetap bisa walau kamera kita belum siap
+    if (mine && !state.cameraReady) { U.toast('Kamera belum siap.', 'error'); return; }
     if (state.mode === 'room' && !state.partner) { U.toast('Pasangan harus online buat ulangi pose di mode room.', 'info', 3000); return; }
     const pose = sel.pose;
     const slot = S.activeSlots().find((s) => s.who === side && s.pose === pose);
@@ -709,7 +712,6 @@
     UI.updateControls();
 
     const partnerOnline = state.mode === 'room' && !!state.partner;
-    const mine = side === S.mySide();
     if (partnerOnline) {
       await state.room.send({ type: 'retake-start', sessionId: rid, pose, total: state.sessionPoses, side }).catch(() => {});
     }

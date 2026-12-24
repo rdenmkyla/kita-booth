@@ -354,8 +354,11 @@
       dateOn: state.dateOn
     }).catch(() => {});
 
-    if (frame.kind === 'custom' && !frame.runtime) {
-      PB.Transfer.sendCustomFrame(frame).catch((e) => console.error(e));
+    // yang dikirim versi yang benar-benar aktif di sesi (mis. frame custom lama
+    // yang dinormalisasi ke 3 pose), bukan objek aslinya — biar cek aktif di transfer cocok
+    const active = state.activeFrame;
+    if (active && active.kind === 'custom' && !active.runtime) {
+      PB.Transfer.sendCustomFrame(active).catch((e) => console.error(e));
     } else {
       setFrameStatus('');
     }

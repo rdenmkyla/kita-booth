@@ -497,19 +497,23 @@
         if (msg.type === 'join-request') this._onJoinRequest(from, msg);
         return;
       }
-      // guest: cuma terima room-admit / room-deny dari host yang benar-benar ada di presence
+      // guest: cuma terima room-admit / room-deny dari host.
+      // Presence Supabase bisa telat beberapa detik; kalau pengirim belum tercatat
+      // di presence, pesan tetap diterima biar nggak nunggu (pesan cuma datang dari
+      // pengirim di topik lobby yang tahu kode room). Kalau presence sudah kelihatan
+      // dan pengirim itu jelas bukan host, buang.
       if (msg.type === 'room-admit' && msg.to === this.sid) {
         if (this.admitted || this._connecting) return;
-        const host = this.lobbyPeers.find((p) => p.sid === from && p.isHost);
-        if (!host) return;
+        const peer = this.lobbyPeers.find((p) => p.sid === from);
+        if (peer && !peer.isHost) return;
         if (!this._connecting) {
           this._connecting = this._acceptAdmit(from, msg).catch((e) => {
             console.warn('[kita-booth] gagal memproses pengangkatan:', e && e.message || e);
           }).finally(() => { this._connecting = null; });
         }
       } else if (msg.type === 'room-deny' && msg.to === this.sid) {
-        const host = this.lobbyPeers.find((p) => p.sid === from && p.isHost);
-        if (!host) return;
+        const peer = this.lobbyPeers.find((p) => p.sid === from);
+        if (peer && !peer.isHost) return;
         this._rejectAdmission(roomError('room-full', 'Room sudah penuh (maksimal 2 orang)'));
       }
     }

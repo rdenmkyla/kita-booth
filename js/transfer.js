@@ -38,6 +38,9 @@
     const transferId = U.uid(10);
     state.outgoingTransfer = transferId;
     const statusEl = () => $('frame-status');
+    // tetap aktif kalau objeknya sama atau masih frame yang sama (id + jenis sama);
+    // frame yang dinormalisasi ulang ke 3 pose tetap boleh lanjut terkirim
+    const stillActive = () => state.activeFrame === frame || (!!state.activeFrame && state.activeFrame.kind === frame.kind && state.activeFrame.id === frame.id);
     try {
       let base64 = '';
       let mime = 'image/webp';
@@ -65,13 +68,13 @@
       };
 
       for (let attempt = 1; attempt <= 2; attempt++) {
-        if (state.activeFrame !== frame || state.outgoingTransfer !== transferId) return;
+        if (!stillActive() || state.outgoingTransfer !== transferId) return;
         if (statusEl()) statusEl().textContent = chunks > 1
           ? `Mengirim frame ke pasangan… 0/${chunks}${attempt > 1 ? ' (ulang)' : ''}`
           : `Mengirim frame ke pasangan…${attempt > 1 ? ' (ulang)' : ''}`;
         let ok = await state.room.send({ type: 'frame-start', transferId, meta });
         for (let i = 0; i < chunks && ok; i++) {
-          if (state.activeFrame !== frame || state.outgoingTransfer !== transferId) return;
+          if (!stillActive() || state.outgoingTransfer !== transferId) return;
           ok = await state.room.send({ type: 'frame-chunk', transferId, i, data: base64.slice(i * CHUNK, (i + 1) * CHUNK) });
           if (chunks > 1 && statusEl()) statusEl().textContent = `Mengirim frame ke pasangan… ${i + 1}/${chunks}${attempt > 1 ? ' (ulang)' : ''}`;
         }
