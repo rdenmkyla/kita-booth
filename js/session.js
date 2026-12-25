@@ -199,6 +199,8 @@
     $('countdown').classList.add('hidden');
 
     if (state.room) { try { state.room.leave(); } catch (e) { /* diam */ } }
+    if (PB.RTC) PB.RTC.close();
+    stopLiveLoop();
     state.room = null;
     state.partner = null;
     state.syncedPartnerSid = null;
@@ -241,9 +243,11 @@
       state.cameraReady = true;
       state.facing = PB.Camera.getFacing();
       if (ph) ph.classList.add('hidden');
+      if (PB.RTC) PB.RTC.setLocalStream(PB.Camera.getStream());
       UI.updateMirrorUI();
       UI.updateOverlay();
       UI.updateControls();
+      syncLiveLoop();
     } catch (err) {
       state.cameraReady = false;
       UI.updateOverlay();
@@ -266,6 +270,7 @@
     try {
       const facing = await PB.Camera.switchCamera($('camera-video'));
       state.facing = facing || PB.Camera.getFacing();
+      if (PB.RTC) PB.RTC.setLocalStream(PB.Camera.getStream());
       UI.updateMirrorUI();
       UI.updateOverlay();
     } catch (err) {
@@ -274,18 +279,102 @@
   }
 
   /* ============================================================
-   *  Preview strip (halaman sesi)
+   *  Preview strip (halaman sesi) + Live Video di dalam Frame
    * ============================================================ */
+  let liveTimer = null;
+  let liveRendering = false;
+  let liveCanvas = null;
+
+  function buildLiveVideos() {
+    if (!state.livePreviewOn || state.view !== 'room') return null;
+    if (state.phase === 'done' && !state.retakeMode) return null;
+    const out = {};
+    const mine = S.mySide();
+    const localVid = $('camera-video');
+    if (state.cameraReady && localVid && localVid.readyState >= 2) {
+      out[mine] = { video: localVid, mirror: !!state.mirror };
+    }
+    if (state.mode === 'room' && state.partner && PB.RTC) {
+      const remoteVid = PB.RTC.getRemoteVideo();
+      if (remoteVid) {
+        const partnerSide = mine === 'a' ? 'b' : 'a';
+        out[partnerSide] = { video: remoteVid, mirror: !!state.partnerMirror };
+      }
+    }
+    return (out.a || out.b) ? out : null;
+  }
+
+  async function renderLiveTick() {
+    if (liveRendering || !state.activeFrame || state.view !== 'room') return;
+    const liveVideos = buildLiveVideos();
+    if (!liveVideos) return;
+    liveRendering = true;
+    try {
+      if (!liveCanvas) liveCanvas = document.createElement('canvas');
+      const lw = Math.round(PB.Frames.STRIP_W / 2); // 540x1350 biar mulus & hemat baterai HP
+      const lh = Math.round(PB.Frames.STRIP_H / 2);
+      if (liveCanvas.width !== lw || liveCanvas.height !== lh) {
+        liveCanvas.width = lw;
+        liveCanvas.height = lh;
+      }
+      await PB.Strip.render(liveCanvas, state.activeFrame, state.shots, {
+        dateOn: state.dateOn,
+        caption: S.currentCaption(),
+        liveVideos,
+        highlight: state.retakeSel && !state.retakeMode ? state.retakeSel : null
+      });
+      if (state.view !== 'room') return;
+      const target = $('strip-canvas');
+      if (!target) return;
+      if (target.width !== lw || target.height !== lh) {
+        target.width = lw;
+        target.height = lh;
+      }
+      const ctx = target.getContext('2d');
+      ctx.clearRect(0, 0, lw, lh);
+      ctx.drawImage(liveCanvas, 0, 0);
+    } catch (e) {
+      /* diam saat frame video belum siap */
+    } finally {
+      liveRendering = false;
+    }
+  }
+
+  function stopLiveLoop() {
+    if (liveTimer) {
+      clearInterval(liveTimer);
+      liveTimer = null;
+    }
+  }
+
+  function syncLiveLoop() {
+    const shouldRun = state.livePreviewOn && state.view === 'room' && (state.phase !== 'done' || state.retakeMode);
+    if (shouldRun && !liveTimer) {
+      liveTimer = setInterval(() => {
+        if (!state.livePreviewOn || state.view !== 'room' || (state.phase === 'done' && !state.retakeMode)) {
+          stopLiveLoop();
+          return;
+        }
+        renderLiveTick();
+      }, 60); // ~16 FPS: halus buat preview pose & hemat baterai
+      renderLiveTick();
+    } else if (!shouldRun && liveTimer) {
+      stopLiveLoop();
+    }
+  }
+
   async function renderStripPreview() {
     if (!state.activeFrame) return;
     const seq = ++state.renderSeq;
+    const liveVideos = buildLiveVideos();
     const tmp = document.createElement('canvas');
-    tmp.width = PB.Frames.STRIP_W;
-    tmp.height = PB.Frames.STRIP_H;
+    tmp.width = liveVideos ? Math.round(PB.Frames.STRIP_W / 2) : PB.Frames.STRIP_W;
+    tmp.height = liveVideos ? Math.round(PB.Frames.STRIP_H / 2) : PB.Frames.STRIP_H;
     try {
       await PB.Strip.render(tmp, state.activeFrame, state.shots, {
         dateOn: state.dateOn,
         caption: S.currentCaption(),
+        liveVideos,
         highlight: state.retakeSel && !state.retakeMode ? state.retakeSel : null
       });
     } catch (e) {
@@ -303,9 +392,11 @@
     ctx.clearRect(0, 0, target.width, target.height);
     ctx.drawImage(tmp, 0, 0);
     // denyut halus tiap preview di-render ulang (foto baru / pilih retake)
-    target.classList.remove('updated');
-    void target.offsetWidth;
-    target.classList.add('updated');
+    if (!liveVideos) {
+      target.classList.remove('updated');
+      void target.offsetWidth;
+      target.classList.add('updated');
+    }
   }
 
   /* ============================================================
@@ -512,6 +603,7 @@
     UI.updateDots();
     UI.updateStageHint();
     UI.updateControls();
+    syncLiveLoop();
     await renderStripPreview();
 
     const sid = state.sessionId;
@@ -545,6 +637,7 @@
     UI.updateDots();
     UI.updateStageHint();
     UI.updateControls();
+    syncLiveLoop();
     await renderStripPreview();
     U.toast(wasRetake ? 'Retake dibatalkan.' : 'Sesi dibatalkan.', 'info', 2200);
   }
@@ -558,6 +651,7 @@
     state.poseRunning = null;
     const cd = $('countdown');
     if (cd) cd.classList.add('hidden');
+    stopLiveLoop();
     UI.updateDots();
     UI.updateControls();
     UI.updateStageHint();
@@ -672,6 +766,7 @@
     state.poseRunning = null;
     const cd = $('countdown');
     if (cd) cd.classList.add('hidden');
+    stopLiveLoop();
     UI.updateDots();
     UI.updateControls();
     UI.updateStageHint();
@@ -706,6 +801,7 @@
     state.poseRunning = null;
     state.sessionPoses = S.currentPoseCount();
     state.photoAckWaiters.clear();
+    syncLiveLoop();
     await renderStripPreview();
     UI.updateDots();
     UI.updateStageHint();
@@ -937,6 +1033,13 @@
       case 'frame-chunk':
       case 'frame-end':
       case 'frame-ack': await PB.Transfer.handleFrameMessage(msg); break;
+      case 'rtc-ready':
+      case 'rtc-offer':
+      case 'rtc-answer':
+      case 'rtc-ice':
+      case 'rtc-mirror':
+        if (PB.RTC) await PB.RTC.handleSignal(msg);
+        break;
       default: break;
     }
   }
@@ -947,6 +1050,7 @@
   function onPartnerChange(partner) {
     const prev = state.partner;
     state.partner = partner || null;
+    if (PB.RTC) PB.RTC.onPartnerChange(state.partner);
     UI.updatePartnerUI();
     UI.updateStageHint();
     UI.updateControls();
@@ -990,7 +1094,7 @@
 
   PB.Session = {
     createRoom, joinRoom, startSolo, enterRoom, leaveRoom, startCamera, switchCamera,
-    renderStripPreview, applyDateOn, startSession, cancelSession, finishSession,
+    renderStripPreview, syncLiveLoop, stopLiveLoop, applyDateOn, startSession, cancelSession, finishSession,
     downloadStrip, shareStrip, startRetake, handleMessage, onPartnerChange
   };
 })();

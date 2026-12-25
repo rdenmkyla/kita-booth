@@ -30,6 +30,9 @@
     mirror: true,
     cameraReady: false,
     facing: 'user',
+    livePreviewOn: true,
+    rtcStatus: 'idle',    // 'idle' | 'connecting' | 'connected' | 'failed' | 'unavailable'
+    partnerMirror: true,
     phase: 'idle',       // 'idle' | 'running' | 'done'
     sessionId: null,
     cancelFlag: false,

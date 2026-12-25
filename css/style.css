@@ -989,3 +989,19 @@ button, a, .chip, .tpl-card, .tpl-cat {
   }
   .hearts-bg { display: none; }
 }
+
+/* live video preview toggle & status */
+.rtc-status { display: block; margin-top: 2px; }
+.chip.live-chip {
+  background: var(--surface-2, #fff4f7);
+  color: var(--ink-soft, #6b4c57);
+  border: 1px solid rgba(210, 120, 150, 0.28);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.chip.live-chip.active {
+  background: #ff4f86;
+  color: #ffffff;
+  border-color: #ff4f86;
+  box-shadow: 0 4px 12px rgba(255, 79, 134, 0.26);
+}

@@ -84,6 +84,7 @@
   }
 
   function getFacing() { return currentFacing; }
+  function getStream() { return stream; }
   function isRunning() { return !!(stream && stream.getVideoTracks().some((t) => t.readyState === 'live')); }
 
   function drawCapture(video, mirror, width, height) {
@@ -155,5 +156,5 @@
     return dataUrl;
   }
 
-  PB.Camera = { start, stop, switchCamera, capture, getFacing, isRunning, friendlyError };
+  PB.Camera = { start, stop, switchCamera, capture, getFacing, getStream, isRunning, friendlyError };
 })();

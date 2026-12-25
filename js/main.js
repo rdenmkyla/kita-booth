@@ -94,7 +94,21 @@
       if (pick) PB.Preview.pickGalleryItem(pick);
     });
 
-    $('btn-mirror').addEventListener('click', () => { state.mirror = !state.mirror; UI.updateMirrorUI(); });
+    $('btn-mirror').addEventListener('click', () => {
+      state.mirror = !state.mirror;
+      UI.updateMirrorUI();
+      if (PB.RTC) PB.RTC.sendMirror(state.mirror);
+    });
+    const liveBtn = $('btn-live-preview');
+    if (liveBtn) {
+      liveBtn.addEventListener('click', () => {
+        state.livePreviewOn = !state.livePreviewOn;
+        UI.updateLivePreviewUI();
+        PB.Session.syncLiveLoop();
+        PB.Session.renderStripPreview();
+      });
+    }
+    if (PB.RTC) PB.RTC.onStatus(() => UI.updateLivePreviewUI());
     $('btn-switch-cam').addEventListener('click', PB.Session.switchCamera);
     $('cam-placeholder').addEventListener('click', () => { if (!state.cameraReady) PB.Session.startCamera(); });
 

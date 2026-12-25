@@ -11,6 +11,7 @@
   const F = PB.Frames;
 
   const photoCache = new Map();
+  let bgCache = null; // { key, canvas }
 
   function getPhoto(dataUrl) {
     if (photoCache.has(dataUrl)) return photoCache.get(dataUrl);
@@ -28,6 +29,7 @@
 
   function clearPhotoCache() {
     photoCache.clear();
+    bgCache = null;
   }
 
   function coverRect(iw, ih, w, h, posY = 0.5) {
@@ -197,6 +199,10 @@
   }
 
   async function getBackground(frame, W, H) {
+    const slotSig = Array.isArray(frame.slots) ? frame.slots.map((s) => s.who + s.pose + s.x + s.y).join(',') : '';
+    const bgKey = [frame.kind, frame.id, frame.updatedAt || '', W, H, slotSig].join('|');
+    if (bgCache && bgCache.key === bgKey) return bgCache.canvas;
+
     const canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
@@ -206,6 +212,7 @@
       // kirim daftar slot asli supaya mat/bingkai di latar bawaan pas dengan kotak fotonya
       // (3 pose pasangan ataupun 1 kolom solo)
       frame.drawBg(ctx, W, H, frame.slots);
+      bgCache = { key: bgKey, canvas };
       return canvas;
     }
 
@@ -221,6 +228,7 @@
     } else {
       drawGeneratedBg(ctx, W, H, F.normalizeBgStyle(frame.bgStyle));
     }
+    bgCache = { key: bgKey, canvas };
     return canvas;
   }
 
@@ -268,7 +276,7 @@
     return 0.5;
   }
 
-  function drawPhotoCover(ctx, img, slot, x, y, w, h, radius, u) {
+  function drawPhotoCover(ctx, img, slot, x, y, w, h, radius, u, mirror = false) {
     const shape = slot.shape || 'round';
     const fit = slot.fit || 'cover';
     const bw = Math.max(0, (slot.borderWidth || 0) * u);
@@ -295,11 +303,17 @@
     clipShape(ctx, shape, fx, fy, fw, fh, Math.max(0, radius - bw));
     ctx.clip();
 
-    const iw = img.width || img.naturalWidth;
-    const ih = img.height || img.naturalHeight;
+    const iw = img.videoWidth || img.width || img.naturalWidth;
+    const ih = img.videoHeight || img.height || img.naturalHeight;
+    if (!iw || !ih) { ctx.restore(); return; }
     const filter = filterCss(slot.filter);
     if (filter !== 'none') {
       try { ctx.filter = filter; } catch (e) { /* browser lama: tanpa filter */ }
+    }
+    if (mirror) {
+      ctx.translate(fx + fw / 2, fy + fh / 2);
+      ctx.scale(-1, 1);
+      ctx.translate(-(fx + fw / 2), -(fy + fh / 2));
     }
     if (fit === 'contain') {
       ctx.fillStyle = '#ffffff';
@@ -486,6 +500,17 @@
           drawn = true;
         } catch (e) {
           drawn = false;
+        }
+      }
+      if (!drawn && opts.liveVideos && opts.liveVideos[slot.who]) {
+        const lv = opts.liveVideos[slot.who];
+        if (lv && lv.video && lv.video.readyState >= 2 && (lv.video.videoWidth || 0) > 0) {
+          try {
+            drawPhotoCover(ctx, lv.video, slot, x, y, w, h, radius, u, !!lv.mirror);
+            drawn = true;
+          } catch (e) {
+            drawn = false;
+          }
         }
       }
       if (!drawn) drawPlaceholder(ctx, slot, x, y, w, h, radius, u, { noBadge: !!opts.noBadge || !!opts.thumb });

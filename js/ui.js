@@ -166,6 +166,7 @@
 
   function showFramePage() {
     showView('frame');
+    if (PB.Session && PB.Session.stopLiveLoop) PB.Session.stopLiveLoop();
     PB.Preview.mountGallery();
     PB.Preview.renderFramePreview();
     updateFramePageControls();
@@ -173,6 +174,8 @@
 
   function showPhotoPage() {
     showView('room');
+    updateLivePreviewUI();
+    if (PB.Session && PB.Session.syncLiveLoop) PB.Session.syncLiveLoop();
     if (state.cameraReady) { updateOverlay(); updateControls(); }
   }
 
@@ -401,10 +404,37 @@
     } catch (e) { /* diam */ }
   }
 
+  function updateLivePreviewUI() {
+    const btn = $('btn-live-preview');
+    if (btn) {
+      btn.textContent = state.livePreviewOn ? 'Live: ON' : 'Live: OFF';
+      btn.classList.toggle('active', !!state.livePreviewOn);
+      btn.setAttribute('aria-pressed', state.livePreviewOn ? 'true' : 'false');
+    }
+    const statusEl = $('rtc-status');
+    if (statusEl) {
+      if (!state.livePreviewOn) {
+        statusEl.textContent = '1080 × 2700 px';
+      } else if (state.mode === 'solo') {
+        statusEl.textContent = state.cameraReady ? 'Live preview aktif' : '1080 × 2700 px';
+      } else if (!state.partner) {
+        statusEl.textContent = 'Menunggu pasangan…';
+      } else if (state.rtcStatus === 'connected') {
+        statusEl.textContent = 'Video pasangan aktif ✨';
+      } else if (state.rtcStatus === 'connecting') {
+        statusEl.textContent = 'Menghubungkan video pasangan…';
+      } else if (state.rtcStatus === 'failed' || state.rtcStatus === 'unavailable') {
+        statusEl.textContent = 'Video pasangan tidak tersedia (foto tetap jalan)';
+      } else {
+        statusEl.textContent = '1080 × 2700 px';
+      }
+    }
+  }
+
   PB.UI = {
     layoutOverlayCanvas, updateOverlay, setFrameStatus, updateConfigUI, validateName, setBusy,
     initHearts, showView, showFramePage, showPhotoPage, updateFramePageControls, showRoomError,
-    updateMirrorUI, updatePartnerUI, updateStageHint, updateDots, updateControls,
+    updateMirrorUI, updatePartnerUI, updateStageHint, updateDots, updateControls, updateLivePreviewUI,
     roomInviteLink, readInviteParam, prefillInviteFromUrl, clearInviteParamFromUrl
   };
 })();
