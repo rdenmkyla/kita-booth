@@ -45,7 +45,7 @@ Pengguna bisa melihat tampilan diri sendiri dan pasangan **terus-menerus selama 
 
 ### Requirement Teknis
 1. **WebRTC Video-Only (`js/webrtc.js`):**
-   - Menggunakan `RTCPeerConnection` dengan STUN publik + kredensial TURN sementara dari Cloudflare Worker (`PB_CONFIG.TURN_ENDPOINT`, lihat `cloudflare/turn-worker/`). Kalau endpoint kosong/gagal/timeout, otomatis fallback ke STUN (`stun:stun.cloudflare.com:3478`, `stun:stun.l.google.com:19302`, `stun:stun1.l.google.com:19302`).
+   - Menggunakan `RTCPeerConnection` dengan STUN publik + opsional kredensial TURN sementara dari Worker (`PB_CONFIG.TURN_ENDPOINT`, lihat `cloudflare/turn-worker/`). Default v16: `TURN_ENDPOINT` kosong (STUN saja — gratis, tanpa billing). Kalau endpoint kosong/gagal/timeout, otomatis fallback ke STUN (`stun:stun.cloudflare.com:3478`, `stun:stun.l.google.com:19302`, `stun:stun1.l.google.com:19302`).
    - **Audio dimatikan (`audio: false`)** — tidak meminta izin mikrofon, tidak ada suara/echo.
    - **Signaling lewat `PB.Room`:** Menggunakan pesan `rtc-ready`, `rtc-offer`, `rtc-answer`, `rtc-ice`, dan `rtc-mirror` di dalam channel aman yang sudah ada.
    - **Handshake tahan urutan acak:** Guest mengirim `rtc-ready` **setelah** track video lokalnya live (bukan sekadar saat partner muncul). Host menunggu `guestReady` + track lokal live sebelum membuat offer; ICE yang datang sebelum offer/answer disimpan di `pendingIce` lalu di-flush. SDP dikirim sebagai objek polos `{ type, sdp }` supaya aman di semua transport (termasuk BroadcastChannel).
@@ -67,10 +67,11 @@ Pengguna bisa melihat tampilan diri sendiri dan pasangan **terus-menerus selama 
    - Ada tombol toggle **`Live: ON/OFF`** dan indikator status koneksi video di panel Hasil Strip.
    - Status kamera hidup dari lobby: kamera tidak diminta di lobby; baru dinyalakan saat masuk room/solo, dan dimatikan saat keluar room (`leaveRoom`).
    - **Graceful fallback:** Jika WebRTC/TURN gagal/terblokir jaringan ketat, photobooth tetap berjalan normal menggunakan foto hasil jepretan; self view tetap live, tile/PiP pasangan menampilkan pesan status tanpa memblokir tombol Mulai.
-5. **Cloudflare TURN Worker (`cloudflare/turn-worker/`):**
+5. **TURN Worker (`cloudflare/turn-worker/`, opsional):**
+   - Default v16 `TURN_ENDPOINT` kosong karena akun tidak punya metode pembayaran; STUN publik sudah cukup untuk jaringan rumah/HP. Worker tetap tersimpan (gratis) untuk diaktifkan nanti.
    - `GET /turn-credentials` (CORS dibatasi untuk origin GitHub Pages, Netlify, dan localhost) memanggil API Cloudflare TURN (`POST https://rtc.live.cloudflare.com/v1/turn/keys/{TURN_KEY_ID}/credentials/generate-ice-servers`, TTL 24 jam) memakai secret Worker `TURN_KEY_ID` & `TURN_KEY_API_TOKEN`, lalu mengembalikan `{ iceServers }` sementara ke browser.
-   - Client (`js/webrtc.js`) mengambil kredensial dengan timeout 3,5 detik, cache 6 jam, backoff gagal 60 detik; kalau gagal, pakai STUN saja.
-   - Secret tidak pernah masuk client/repo; kalau secret belum di-set, Worker membalas 500 `turn_key_not_configured` dan aplikasi tetap jalan dengan STUN.
+   - Client (`js/webrtc.js`) hanya memanggil endpoint kalau `TURN_ENDPOINT` diisi; timeout 3,5 detik, cache 6 jam, backoff gagal 60 detik; kalau gagal, pakai STUN saja.
+   - Cloudflare Realtime TURN: kuota gratis 1.000 GB/bulan lalu $0,05/GB, tapi pembuatan key self-serve bisa meminta billing. Alternatif tanpa kartu: penyedia TURN free plan tanpa kartu (mis. Metered.ca) lewat Worker/proxy yang sama. Secret tidak pernah masuk client/repo; kalau secret belum di-set, Worker membalas 500 `turn_key_not_configured` dan aplikasi tetap jalan dengan STUN.
 
 ---
 
@@ -81,4 +82,5 @@ Pengguna bisa melihat tampilan diri sendiri dan pasangan **terus-menerus selama 
 - [x] `AGENTS.md` & `docs/FLOW_AND_SPEC.md`
 - [x] Live Video Preview di dalam Frame (`js/webrtc.js` + integrasi `strip.js`, `session.js`, `ui.js`)
 - [x] v15: Kamera live selalu nyala (dock `#live-dock` di Pilih Frame + PiP `#partner-pip` di Sesi Foto, termasuk setelah `done` & retake), WebRTC handshake tahan urutan acak + auto-retry + multi-elemen video, Cloudflare TURN Worker (`cloudflare/turn-worker/`) dengan fallback STUN, dan pasangan bisa langsung gabung ulang tanpa tertolak "room penuh"
-- [x] Deploy via GitHub Pages (`https://rdenmkyla.github.io/kita-booth/`), Cloudflare Worker TURN (`https://kita-booth-turn.rdenmkyla.workers.dev`)
+- [x] Deploy via GitHub Pages (`https://rdenmkyla.github.io/kita-booth/`), Cloudflare Worker TURN opsional (`https://kita-booth-turn.rdenmkyla.workers.dev`)
+- [x] v16: Default STUN-only (`TURN_ENDPOINT: ""`, gratis tanpa billing); Worker TURN tetap tersedia untuk diaktifkan nanti
