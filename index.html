@@ -108,19 +108,11 @@
         </section>
       </div>
 
-      <!-- Kamera live selalu kelihatan selama di room (halaman Pilih Frame):
-           kiri = kamu, kanan = pasangan. -->
-      <div id="live-dock" class="live-dock hidden" aria-label="Kamera live">
-        <div class="live-tile self" id="dock-self">
-          <video id="self-dock-video" autoplay playsinline muted aria-label="Kamera kamu"></video>
-          <span class="live-tile-tag">Kamu</span>
-          <span class="live-tile-empty" id="dock-self-empty">Menyalakan kamera…</span>
-        </div>
-        <div class="live-tile partner" id="dock-partner">
-          <video id="partner-dock-video" data-partner-video autoplay playsinline muted aria-label="Kamera pasangan"></video>
-          <span class="live-tile-tag" id="dock-partner-name">Pasangan</span>
-          <span class="live-tile-empty" id="dock-partner-empty">Menunggu…</span>
-        </div>
+      <!-- Video sumber buat live preview DI DALAM frame (bukan preview terpisah).
+           Sengaja tidak display:none supaya video tetap terdekode di Safari/HP. -->
+      <div class="live-sources" aria-hidden="true">
+        <video id="self-dock-video" autoplay playsinline muted></video>
+        <video id="partner-dock-video" data-partner-video autoplay playsinline muted></video>
       </div>
 
       <!-- Bar bawah HP: SATU tombol Lanjut Foto yang sama, diposisikan ulang.

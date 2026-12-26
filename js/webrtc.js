@@ -93,7 +93,7 @@
   function getRemoteVideo() {
     if (!hasRemoteVideo()) return null;
     const els = partnerVideoEls();
-    // pilih elemen yang lagi kelihatan (dock di Pilih Frame / PiP di Sesi Foto)
+    // pilih elemen yang lagi kelihatan (sumber offscreen di Pilih Frame / PiP di Sesi Foto)
     const preferredId = state.view === 'frame' ? 'partner-dock-video' : 'partner-video';
     els.sort((a, b) => (b.id === preferredId ? 1 : 0) - (a.id === preferredId ? 1 : 0));
     for (const v of els) {

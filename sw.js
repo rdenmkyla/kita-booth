@@ -4,7 +4,7 @@
  * - Request ke Supabase / pihak lain TIDAK pernah di-cache (room online tetap butuh internet).
  * - Strategi: network-first buat halaman & skrip (biar update langsung kepakai), cache-first buat aset statis.
  */
-const VERSION = 'kita-booth-v16';
+const VERSION = 'kita-booth-v17';
 const SHELL = [
   './',
   './index.html',

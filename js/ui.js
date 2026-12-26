@@ -408,53 +408,35 @@
     } catch (e) { /* diam */ }
   }
 
-  // Kamera live yang selalu kelihatan:
-  //  - #live-dock di halaman Pilih Frame (kamu + pasangan)
-  //  - #partner-pip di pojok kamera halaman Sesi Foto (pasangan)
+  // Kamera pasangan tetap tampil kecil (PiP) di pojok kamera halaman Sesi Foto.
+  // Dock kamera terpisah di halaman Pilih Frame sudah dihapus — live preview
+  // sekarang cuma ada di dalam frame preview.
   function updateLiveCamUI() {
-    const dock = $('live-dock');
-    if (dock) {
-      const inFrame = state.view === 'frame' && !!state.mode;
-      dock.classList.toggle('hidden', !inFrame);
-
-      const selfTile = $('dock-self');
-      const selfVid = $('self-dock-video');
-      const selfEmpty = $('dock-self-empty');
+    // Sumber video lokal buat live preview di dalam frame Pilih Frame
+    // (elemennya offscreen, bukan preview terpisah).
+    const selfVid = $('self-dock-video');
+    if (selfVid) {
       const stream = state.cameraReady && PB.Camera ? PB.Camera.getStream() : null;
       const selfLive = !!(stream && stream.getVideoTracks && stream.getVideoTracks().some((t) => t && t.readyState === 'live'));
-      if (selfVid) {
-        if (selfLive) {
-          if (selfVid.srcObject !== stream) {
-            selfVid.srcObject = stream;
-            try {
-              const p = selfVid.play();
-              if (p && typeof p.catch === 'function') p.catch(() => {});
-            } catch (e) { /* diam */ }
-          }
-        } else if (selfVid.srcObject) {
-          try { selfVid.srcObject = null; } catch (e) { /* diam */ }
+      if (selfLive) {
+        if (selfVid.srcObject !== stream) selfVid.srcObject = stream;
+        if (selfVid.paused) {
+          try {
+            const p = selfVid.play();
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          } catch (e) { /* diam */ }
         }
-        selfVid.classList.toggle('mirrored', !!state.mirror);
+      } else if (selfVid.srcObject) {
+        try { selfVid.srcObject = null; } catch (e) { /* diam */ }
       }
-      if (selfTile) selfTile.classList.toggle('is-live', selfLive);
-      if (selfEmpty) selfEmpty.textContent = state.cameraReady ? 'Kamera mati' : 'Menyalakan kamera…';
+    }
 
-      const partnerTile = $('dock-partner');
-      const partnerRoom = state.mode === 'room';
-      if (partnerTile) partnerTile.classList.toggle('hidden', !partnerRoom);
-      const partnerLive = partnerRoom && !!(PB.RTC && PB.RTC.hasRemoteVideo && PB.RTC.hasRemoteVideo());
-      if (partnerTile) partnerTile.classList.toggle('is-live', partnerLive);
-      const partnerVid = $('partner-dock-video');
-      if (partnerVid) partnerVid.classList.toggle('mirrored', !!state.partnerMirror);
-      const partnerName = $('dock-partner-name');
-      if (partnerName) partnerName.textContent = state.partner ? state.partner.name : 'Pasangan';
-      const partnerEmpty = $('dock-partner-empty');
-      if (partnerEmpty) {
-        if (partnerLive) partnerEmpty.textContent = '';
-        else if (!state.partner) partnerEmpty.textContent = 'Menunggu pasangan…';
-        else if (state.rtcStatus === 'failed' || state.rtcStatus === 'unavailable') partnerEmpty.textContent = 'Video tidak tersedia';
-        else partnerEmpty.textContent = 'Menyambungkan…';
-      }
+    const partnerSrc = $('partner-dock-video');
+    if (partnerSrc && state.view === 'frame' && partnerSrc.srcObject && partnerSrc.paused) {
+      try {
+        const p = partnerSrc.play();
+        if (p && typeof p.catch === 'function') p.catch(() => {});
+      } catch (e) { /* diam */ }
     }
 
     const pip = $('partner-pip');

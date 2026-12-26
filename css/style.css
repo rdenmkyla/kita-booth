@@ -714,7 +714,7 @@ body {
 .framepage-head .hint { max-width: 620px; margin-left: auto; margin-right: auto; margin-top: 8px; }
 .framepage-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.8fr);
+  grid-template-columns: minmax(0, 1.2fr) minmax(360px, 1fr);
   gap: 32px;
   align-items: start;
 }
@@ -742,7 +742,8 @@ body {
 .pv-label.b b { background: #7c6cf0; }
 .pv-holder { min-height: 0; padding: 6px 10px 10px; }
 #preview-strip-canvas {
-  display: block; width: auto; height: auto; max-width: 100%; max-height: 54vh; margin: 0 auto;
+  display: block; width: auto; height: auto; max-width: 100%;
+  max-height: min(68vh, calc(100vh - 220px)); margin: 0 auto;
   border-radius: 12px; background: #fff; box-shadow: 0 14px 34px rgba(150, 80, 110, 0.28);
 }
 /* Badge A1..B3 nempel DI DALAM sudut tiap kotak preview — posisinya dihitung
@@ -780,12 +781,10 @@ body {
   .framepage-head { margin: 4px 0 16px; }
   .framepage-head h1 { font-size: 30px; }
   .framepage-preview .preview-card { padding: 16px 18px 16px; }
-  #preview-strip-canvas { max-height: 42vh; }
   .pv-labels { margin: 8px 0 4px; }
   .framepage-list { padding: 18px 20px 16px; }
   .template-grid { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 12px; }
   .tpl-thumb { max-width: 96px; }
-  #preview-strip-canvas { max-height: 38vh; }
 }
 
 @media (max-width: 860px) {
@@ -823,9 +822,9 @@ body {
   .framepage-preview h2 { grid-area: name; font-size: 18px; margin: 2px 0 2px; }
   #pv-meta { grid-area: meta; margin: 0; }
   .pv-labels { grid-area: labels; justify-content: flex-start; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 0; }
-  .pv-stage { grid-area: stage; width: 104px; max-width: none; margin: 0; align-self: center; }
+  .pv-stage { grid-area: stage; width: clamp(132px, 48vw, 240px); max-width: none; margin: 0; align-self: center; }
   .pv-holder { padding: 4px 6px 8px; }
-  #preview-strip-canvas { max-height: 250px; max-width: 100%; }
+  #preview-strip-canvas { max-height: 62vh; max-width: 100%; }
   #pv-hint { grid-area: hint; text-align: left; margin: 8px 0 0; }
   #pv-wait { grid-area: wait; text-align: left; margin: 6px 0 0; }
   .framepage-list { padding: 14px 12px 12px; }
@@ -1006,32 +1005,18 @@ button, a, .chip, .tpl-card, .tpl-cat {
   box-shadow: 0 4px 12px rgba(255, 79, 134, 0.26);
 }
 
-/* ---------- kamera live selalu nyala (dock Pilih Frame + PiP Sesi Foto) ---------- */
-.live-dock {
+/* ---------- kamera live selalu nyala (PiP di pojok kamera Sesi Foto) ---------- */
+/* Video sumber tersembunyi di luar layar untuk live preview di dalam frame Pilih Frame */
+.live-sources {
   position: fixed;
-  right: 16px;
-  bottom: 18px;
-  z-index: 58;
-  display: flex;
-  gap: 6px;
-  padding: 6px;
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.92);
-  border: 1px solid rgba(255, 255, 255, 0.95);
-  box-shadow: 0 12px 30px rgba(120, 60, 90, 0.28);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-}
-.live-tile {
-  position: relative;
-  width: 62px;
-  aspect-ratio: 3 / 4;
-  border-radius: 12px;
+  left: -9999px;
+  top: 0;
+  width: 1px;
+  height: 1px;
   overflow: hidden;
-  background: #2b1f26;
-  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.88);
+  pointer-events: none;
 }
-.live-tile video,
+.live-sources video { display: block; width: 1px; height: 1px; }
 .partner-pip-video {
   width: 100%;
   height: 100%;
@@ -1040,42 +1025,7 @@ button, a, .chip, .tpl-card, .tpl-cat {
   background: #2b1f26;
   transform-origin: center;
 }
-.live-tile video.mirrored,
 .partner-pip-video.mirrored { transform: scaleX(-1); }
-.live-tile-tag {
-  position: absolute;
-  left: 4px;
-  right: 4px;
-  bottom: 4px;
-  padding: 2px 6px;
-  border-radius: 999px;
-  background: rgba(43, 31, 38, 0.72);
-  color: #fff;
-  font-size: 9.5px;
-  font-weight: 700;
-  line-height: 1.3;
-  text-align: center;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.live-tile.self .live-tile-tag { background: rgba(255, 79, 134, 0.9); }
-.live-tile.partner .live-tile-tag { background: rgba(124, 108, 240, 0.92); }
-.live-tile-empty {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 4px;
-  text-align: center;
-  font-size: 9px;
-  line-height: 1.25;
-  font-weight: 700;
-  color: #5a3a48;
-  background: linear-gradient(160deg, #ffe8f0 0%, #eee6ff 55%, #fff2df 100%);
-}
-.live-tile.is-live .live-tile-empty { display: none; }
 
 .partner-pip {
   position: absolute;
@@ -1123,18 +1073,6 @@ button, a, .chip, .tpl-card, .tpl-cat {
   white-space: nowrap;
 }
 
-@media (max-width: 940px) {
-  .live-dock {
-    right: 10px;
-    bottom: calc(84px + env(safe-area-inset-bottom));
-    padding: 5px;
-    gap: 5px;
-    border-radius: 16px;
-  }
-  .live-tile { width: 52px; border-radius: 10px; }
-  .live-tile-tag { font-size: 8.5px; padding: 1.5px 4px; left: 3px; right: 3px; bottom: 3px; }
-  .live-tile-empty { font-size: 8px; }
-}
 @media (max-height: 560px) and (orientation: landscape) {
   .partner-pip { width: 56px; top: 8px; right: 8px; }
 }

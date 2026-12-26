@@ -229,6 +229,7 @@
     if (base) {
       // bawaan / custom lama: pilih frame (chooseFrame yang menyesuaikan ke mode solo/pasangan)
       await chooseFrame(base, { broadcast: true });
+      U.toast(`Frame "${base.name || 'ini'}" dipasang ✨`, 'success', 2400);
       return;
     }
     const tpl = PB.Frames.TEMPLATES.find((t) => t.id === item.id);
@@ -490,7 +491,7 @@
     const fresh = state.customFrames.find((f) => f.id === record.id) || record;
     state.preferredFrameId = fresh.id;
     await chooseFrame(fresh, { broadcast: true });
-    U.toast(`Template "${tpl.name}" dipasang ✨`, 'success', 2400);
+    U.toast(`Frame "${tpl.name}" dipasang ✨`, 'success', 2400);
   }
 
   function onFrameSelect(msg) {
