@@ -1,0 +1,12 @@
+name = "kita-booth-turn"
+main = "worker.js"
+compatibility_date = "2026-12-25"
+workers_dev = true
+
+# Origin yang boleh minta kredensial TURN (pisahkan dengan koma).
+[vars]
+ALLOWED_ORIGINS = "https://rdenmkyla.github.io,https://kita-booth.netlify.app,http://localhost:8123,http://127.0.0.1:8123"
+
+# Rahasia TIDAK ditulis di sini. Set lewat:
+#   wrangler secret put TURN_KEY_ID
+#   wrangler secret put TURN_KEY_API_TOKEN

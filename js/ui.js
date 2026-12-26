@@ -162,14 +162,16 @@
       active.classList.add('enter');
     }
     if (name !== 'lobby') window.scrollTo({ top: 0, behavior: 'smooth' });
+    updateLiveCamUI();
   }
 
   function showFramePage() {
     showView('frame');
-    if (PB.Session && PB.Session.stopLiveLoop) PB.Session.stopLiveLoop();
     PB.Preview.mountGallery();
     PB.Preview.renderFramePreview();
     updateFramePageControls();
+    updateLivePreviewUI();
+    if (PB.Session && PB.Session.syncLiveLoop) PB.Session.syncLiveLoop();
   }
 
   function showPhotoPage() {
@@ -240,6 +242,7 @@
       btn.textContent = state.mirror ? 'Mirror: ON' : 'Mirror: OFF';
       btn.setAttribute('aria-pressed', state.mirror ? 'true' : 'false');
     }
+    updateLiveCamUI();
   }
 
   function updatePartnerUI() {
@@ -260,6 +263,7 @@
       badge.classList.add('off');
       text.textContent = 'Pembuat room terputus';
     }
+    updateLiveCamUI();
   }
 
   function updateStageHint() {
@@ -404,6 +408,74 @@
     } catch (e) { /* diam */ }
   }
 
+  // Kamera live yang selalu kelihatan:
+  //  - #live-dock di halaman Pilih Frame (kamu + pasangan)
+  //  - #partner-pip di pojok kamera halaman Sesi Foto (pasangan)
+  function updateLiveCamUI() {
+    const dock = $('live-dock');
+    if (dock) {
+      const inFrame = state.view === 'frame' && !!state.mode;
+      dock.classList.toggle('hidden', !inFrame);
+
+      const selfTile = $('dock-self');
+      const selfVid = $('self-dock-video');
+      const selfEmpty = $('dock-self-empty');
+      const stream = state.cameraReady && PB.Camera ? PB.Camera.getStream() : null;
+      const selfLive = !!(stream && stream.getVideoTracks && stream.getVideoTracks().some((t) => t && t.readyState === 'live'));
+      if (selfVid) {
+        if (selfLive) {
+          if (selfVid.srcObject !== stream) {
+            selfVid.srcObject = stream;
+            try {
+              const p = selfVid.play();
+              if (p && typeof p.catch === 'function') p.catch(() => {});
+            } catch (e) { /* diam */ }
+          }
+        } else if (selfVid.srcObject) {
+          try { selfVid.srcObject = null; } catch (e) { /* diam */ }
+        }
+        selfVid.classList.toggle('mirrored', !!state.mirror);
+      }
+      if (selfTile) selfTile.classList.toggle('is-live', selfLive);
+      if (selfEmpty) selfEmpty.textContent = state.cameraReady ? 'Kamera mati' : 'Menyalakan kamera…';
+
+      const partnerTile = $('dock-partner');
+      const partnerRoom = state.mode === 'room';
+      if (partnerTile) partnerTile.classList.toggle('hidden', !partnerRoom);
+      const partnerLive = partnerRoom && !!(PB.RTC && PB.RTC.hasRemoteVideo && PB.RTC.hasRemoteVideo());
+      if (partnerTile) partnerTile.classList.toggle('is-live', partnerLive);
+      const partnerVid = $('partner-dock-video');
+      if (partnerVid) partnerVid.classList.toggle('mirrored', !!state.partnerMirror);
+      const partnerName = $('dock-partner-name');
+      if (partnerName) partnerName.textContent = state.partner ? state.partner.name : 'Pasangan';
+      const partnerEmpty = $('dock-partner-empty');
+      if (partnerEmpty) {
+        if (partnerLive) partnerEmpty.textContent = '';
+        else if (!state.partner) partnerEmpty.textContent = 'Menunggu pasangan…';
+        else if (state.rtcStatus === 'failed' || state.rtcStatus === 'unavailable') partnerEmpty.textContent = 'Video tidak tersedia';
+        else partnerEmpty.textContent = 'Menyambungkan…';
+      }
+    }
+
+    const pip = $('partner-pip');
+    if (pip) {
+      const showPip = state.view === 'room' && state.mode === 'room' && !!state.partner;
+      pip.classList.toggle('hidden', !showPip);
+      const remoteLive = showPip && !!(PB.RTC && PB.RTC.hasRemoteVideo && PB.RTC.hasRemoteVideo());
+      pip.classList.toggle('is-live', remoteLive);
+      const pipVid = $('partner-video');
+      if (pipVid) pipVid.classList.toggle('mirrored', !!state.partnerMirror);
+      const pipName = $('partner-pip-name');
+      if (pipName) pipName.textContent = state.partner ? state.partner.name : 'Pasangan';
+      const pipEmpty = $('partner-pip-empty');
+      if (pipEmpty) {
+        if (remoteLive) pipEmpty.textContent = '';
+        else if (state.rtcStatus === 'failed' || state.rtcStatus === 'unavailable') pipEmpty.textContent = 'Video nggak tersedia';
+        else pipEmpty.textContent = 'Menyambungkan…';
+      }
+    }
+  }
+
   function updateLivePreviewUI() {
     const btn = $('btn-live-preview');
     if (btn) {
@@ -429,12 +501,13 @@
         statusEl.textContent = '1080 × 2700 px';
       }
     }
+    updateLiveCamUI();
   }
 
   PB.UI = {
     layoutOverlayCanvas, updateOverlay, setFrameStatus, updateConfigUI, validateName, setBusy,
     initHearts, showView, showFramePage, showPhotoPage, updateFramePageControls, showRoomError,
-    updateMirrorUI, updatePartnerUI, updateStageHint, updateDots, updateControls, updateLivePreviewUI,
+    updateMirrorUI, updatePartnerUI, updateStageHint, updateDots, updateControls, updateLiveCamUI, updateLivePreviewUI,
     roomInviteLink, readInviteParam, prefillInviteFromUrl, clearInviteParamFromUrl
   };
 })();

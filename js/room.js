@@ -746,6 +746,15 @@
       if (!msg || typeof msg !== 'object' || from === this.sid) return;
       if (this.role === 'host') {
         if (!this.guestSid || from !== this.guestSid) return; // cuma dari tamu yang diangkat
+        if (msg.type === 'room-leave') {
+          // tamu keluar dengan sengaja -> lepas slotnya segera (bukan nunggu timer)
+          this._clearGoneTimer();
+          this.guestSid = null;
+          this.admitMsg = null;
+          this._closeSecure();
+          this._setPartner(null);
+          return;
+        }
       } else {
         if (!this.admitted || !this.hostSid || from !== this.hostSid) return; // cuma dari host
       }
@@ -762,10 +771,17 @@
       this.left = true;
       this._stopJoin();
       this._clearGoneTimer();
-      try { if (this.lobby) this.lobby.leave(); } catch (e) { /* diam */ }
-      try { if (this.secure) this.secure.leave(); } catch (e) { /* diam */ }
-      this.lobby = null;
+      const sec = this.secure;
+      const lob = this.lobby;
       this.secure = null;
+      this.lobby = null;
+      // kabari pasangan dulu (room-leave) supaya slot tamu langsung dilepas;
+      // transport ditutup sedikit belakangan biar pesan sempat terkirim.
+      if (sec) {
+        try { sec.send({ type: 'room-leave' }).catch(() => {}); } catch (e) { /* diam */ }
+        setTimeout(() => { try { sec.leave(); } catch (e) { /* diam */ } }, 180);
+      }
+      if (lob) { try { lob.leave(); } catch (e) { /* diam */ } }
       const rej = this._admitReject;
       if (rej) rej(roomError('closed', 'Room ditutup'));
     }

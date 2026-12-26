@@ -14,45 +14,63 @@ Dokumen ini menjadi sumber kebenaran tunggal (*single source of truth*) untuk al
      - **Mode Solo:** Langsung masuk tanpa koneksi room (`mode: 'solo'`, `side: 'a'`).
 
 2. **Pilih Frame (`view-frame`)**
+   - Kamera langsung menyala saat masuk room/solo (bukan dari lobby) dan tetap hidup sampai keluar room.
    - Menampilkan galeri 38 frame (4 bawaan + 34 template) + frame custom tersimpan, filter 8 kategori, pencarian, dan tombol Acak.
-   - Preview strip menampilkan dummy berwarna sesuai palet + badge `A1–A3` / `B1–B3`.
+   - Preview strip menampilkan dummy berwarna sesuai palet + badge `A1–A3` / `B1–B3`; kalau toggle `Live: ON` dan kamera/video pasangan sudah siap, kotak frame menampilkan video live (mode Solo cukup kolom A).
+   - **Live dock (`#live-dock`)** selalu tampil di pojok kanan bawah: kiri = kamera kamu sendiri (selalu live selama kamera siap), kanan = kamera pasangan (hanya di mode Room) dengan status *Menunggu pasangan…* / *Menyambungkan…* / *Video tidak tersedia*.
    - Di mode Room, pilihan frame dan toggle stempel tanggal otomatis disinkronkan ke pasangan.
    - Tombol **Lanjut Foto →** aktif jika Mode Solo, atau jika pasangan sudah bergabung di Mode Room.
 
 3. **Sesi Foto (`view-room`)**
    - Kamera menyala dengan overlay panduan 3:4 di tengah (`#cam-overlay`), tombol Mirror ON/OFF, dan Ganti Kamera.
+   - **PiP pasangan (`#partner-pip`)** selalu tampil di pojok kanan atas bingkai kamera selama mode Room dan pasangan ada (termasuk saat countdown, hasil foto, dan setelah `phase: 'done'`). Isinya video live pasangan dari WebRTC; kalau belum/tidak tersambung, tampil status ramah (*Menyambungkan…* / *Video nggak tersedia*) tanpa memblokir alur foto.
    - **Live Video Preview di dalam Frame (`#strip-canvas`):**
      - Kotak foto pada frame yang belum terisi menampilkan *live video* secara real-time (kolom A = host/solo, kolom B = pasangan/tamu via WebRTC P2P video-only).
      - Kotak yang sudah terisi foto menampilkan hasil jepretan diam.
+     - Setelah sesi selesai (`phase: 'done'`), strip menampilkan hasil foto; kamera & PiP pasangan tetap menyala.
    - **Sesi 3 Pose (`phase: 'running'`):**
      - Host (atau Solo) menekan **Mulai 3 Pose**.
      - Countdown **5 detik** (`1000ms` per angka) berjalan serentak di kedua perangkat → flash + shutter → capture JPEG (3:4, < 195 KB) → kirim ke pasangan dengan ack + retry.
    - **Hasil & Retake (`phase: 'done'`):**
      - Strip penuh `1080 × 2700 px` siap diunduh PNG atau dibagikan lewat Web Share API.
      - Klik kotak di `#strip-canvas` untuk memilih pose yang ingin di-retake (bisa ulangi pose sendiri maupun minta pasangan mengulang posenya).
+     - Kamera lokal dan koneksi WebRTC tetap hidup; PiP pasangan tetap terlihat; pindah ke **Ganti Frame** pun tidak memutus kamera/RTC.
 
 ---
 
-## 2. Spesifikasi Fitur: Live Video Preview di dalam Frame
+## 2. Spesifikasi Fitur: Kamera Live Selalu Nyala + Live Video Preview
 
 ### Tujuan
-Pengguna bisa melihat tampilan diri sendiri dan pasangan **langsung di dalam kotak-kotak frame yang dipilih** sebelum dan saat countdown berjalan, sehingga langsung terbayang hasil akhir strip-nya.
+Pengguna bisa melihat tampilan diri sendiri dan pasangan **terus-menerus selama berada di room** (Pilih Frame, countdown, sesi foto, sampai hasil/retake), sekaligus melihat bayangan hasil akhir di kotak-kotak frame yang dipilih.
 
 ### Requirement Teknis
 1. **WebRTC Video-Only (`js/webrtc.js`):**
-   - Menggunakan `RTCPeerConnection` dengan STUN publik (`stun:stun.l.google.com:19302`, `stun:stun1.l.google.com:19302`).
+   - Menggunakan `RTCPeerConnection` dengan STUN publik + kredensial TURN sementara dari Cloudflare Worker (`PB_CONFIG.TURN_ENDPOINT`, lihat `cloudflare/turn-worker/`). Kalau endpoint kosong/gagal/timeout, otomatis fallback ke STUN (`stun:stun.cloudflare.com:3478`, `stun:stun.l.google.com:19302`, `stun:stun1.l.google.com:19302`).
    - **Audio dimatikan (`audio: false`)** — tidak meminta izin mikrofon, tidak ada suara/echo.
    - **Signaling lewat `PB.Room`:** Menggunakan pesan `rtc-ready`, `rtc-offer`, `rtc-answer`, `rtc-ice`, dan `rtc-mirror` di dalam channel aman yang sudah ada.
-   - **Inisiator:** `host` bertindak sebagai pembuat *offer* setelah `partner` online dan stream lokal siap (`rtc-ready` dari guest atau saat track lokal tersedia).
-   - **Ganti Kamera:** Saat `PB.Camera.start()` / `switchCamera()` mengganti stream lokal, `PB.RTC.setLocalStream(stream)` memanggil `sender.replaceTrack(track)` tanpa memutus koneksi.
-2. **Render Live di Frame (`js/strip.js` & `js/session.js`):**
-   - `PB.Strip.render` mendukung opsi `liveVideos: { a?: { video, mirror }, b?: { video, mirror } }`.
+   - **Handshake tahan urutan acak:** Guest mengirim `rtc-ready` **setelah** track video lokalnya live (bukan sekadar saat partner muncul). Host menunggu `guestReady` + track lokal live sebelum membuat offer; ICE yang datang sebelum offer/answer disimpan di `pendingIce` lalu di-flush. SDP dikirim sebagai objek polos `{ type, sdp }` supaya aman di semua transport (termasuk BroadcastChannel).
+   - **Auto-retry:** Kalau koneksi `failed`/`disconnected` atau watchdog offer 8 detik habis, host melakukan offer ulang dan guest mengirim `rtc-ready` dengan `restart: true` (backoff bertahap, dibatasi agar tidak loop).
+   - **Ganti Kamera:** Saat `PB.Camera.start()` / `switchCamera()` mengganti stream lokal, `PB.RTC.setLocalStream(stream)` memanggil `sender.replaceTrack(track)` tanpa memutus koneksi; kalau peer sudah ada tapi belum punya pengirim video, peer dibangun ulang dan negosiasi diulang.
+   - **Multi-elemen video:** Stream remote dipasang ke semua `video[data-partner-video]` (dock dan PiP) lewat `PB.RTC.getRemoteVideo()` / `hasRemoteVideo()`; `getRemoteVideo()` memilih elemen yang sedang terlihat di view aktif.
+   - **Siklus hidup:** `PB.RTC.close()` dan `stopLiveLoop()` hanya dipanggil saat keluar room; berpindah view `frame` ↔ `room`, `phase: 'done'`, atau retake tidak memutus kamera maupun RTC. Kalau pasangan keluar, partner di-reset dan video remote dilepas; tamu yang keluar mengirim sinyal `room-leave` (hanya diterima host kalau `from === guestSid`) sehingga slotnya langsung dilepas dan tamu yang gabung ulang bisa segera masuk — kalau sinyal itu hilang, timer tenggang tetap melepas slot setelah beberapa detik. Pasangan yang gabung ulang dinegosiasikan WebRTC dari awal.
+2. **Tampilan Live di UI (`index.html`, `js/ui.js`, `css/style.css`):**
+   - `#live-dock` di halaman Pilih Frame: dua tile 3:4 (self + pasangan, self di-mirror sesuai `state.mirror`, pasangan sesuai `state.partnerMirror`), tampil saat `state.view === 'frame'` dan `state.mode` aktif; tile pasangan disembunyikan di mode Solo. Di mobile, dock mengambang di atas sticky bar.
+   - `#partner-pip` di dalam `.cam-frame` halaman Sesi Foto: video pasangan + label nama, tampil saat `state.view === 'room'`, `state.mode === 'room'`, dan `state.partner` ada; posisi pojok kanan atas bingkai kamera (ukuran menyesuaikan layar).
+   - `PB.UI.updateLiveCamUI()` menyinkronkan `srcObject` video self, kelas `.is-live`, teks status kosong, nama pasangan, dan mirror; dipanggil dari `showView`, `updateMirrorUI`, `updatePartnerUI`, `startCamera`, dan `onStatus` RTC.
+3. **Render Live di Frame (`js/strip.js` & `js/session.js`):**
+   - `PB.Strip.render` mendukung opsi `liveVideos: { a?: { video, mirror }, b?: { video, mirror } }` dan `liveFirst`.
    - Untuk slot yang belum memiliki foto di `shots[who][pose]` dan memiliki `liveVideos[who]` yang siap (`video.readyState >= 2`), gambar frame video ke dalam `clipShape` slot tersebut (dengan crop `coverRect` dan transformasi mirror jika `mirror === true`).
-   - **Performa:** Loop live preview berjalan pada ~15–20 FPS saat `state.view === 'room'` dan `livePreviewOn === true` dan `state.phase !== 'done'` (atau saat retake). Background frame di-cache per `(frame, W, H)` agar tidak digambar ulang di setiap frame video.
+   - **Halaman Pilih Frame:** `PB.Preview.renderFramePreview` merender strip dengan `liveVideos` + `liveFirst: true`, lalu loop `syncLiveLoop()` (~12 FPS) menggambar ulang `#preview-strip-canvas` (360×900) memakai video self (`#self-dock-video`) & pasangan (`getRemoteVideo()`), dengan dummy sebagai cadangan.
+   - **Halaman Sesi Foto:** loop ~16 FPS menggambar `#strip-canvas` (540×1350) hanya saat `phase !== 'done'` atau retake; setelah selesai strip menampilkan foto hasil, tapi kamera & PiP tetap live.
    - **Export PNG:** Saat download/share (`renderStripToCanvas`), `liveVideos` TIDAK dipakai (tetap render penuh `1080 × 2700` dari `state.shots`).
-3. **UI & Fallback:**
+4. **UI & Fallback:**
    - Ada tombol toggle **`Live: ON/OFF`** dan indikator status koneksi video di panel Hasil Strip.
-   - **Graceful fallback:** Jika WebRTC gagal/terblokir jaringan ketat, photobooth tetap berjalan normal menggunakan foto hasil jepretan tanpa memblokir tombol Mulai.
+   - Status kamera hidup dari lobby: kamera tidak diminta di lobby; baru dinyalakan saat masuk room/solo, dan dimatikan saat keluar room (`leaveRoom`).
+   - **Graceful fallback:** Jika WebRTC/TURN gagal/terblokir jaringan ketat, photobooth tetap berjalan normal menggunakan foto hasil jepretan; self view tetap live, tile/PiP pasangan menampilkan pesan status tanpa memblokir tombol Mulai.
+5. **Cloudflare TURN Worker (`cloudflare/turn-worker/`):**
+   - `GET /turn-credentials` (CORS dibatasi untuk origin GitHub Pages, Netlify, dan localhost) memanggil API Cloudflare TURN (`POST https://rtc.live.cloudflare.com/v1/turn/keys/{TURN_KEY_ID}/credentials/generate-ice-servers`, TTL 24 jam) memakai secret Worker `TURN_KEY_ID` & `TURN_KEY_API_TOKEN`, lalu mengembalikan `{ iceServers }` sementara ke browser.
+   - Client (`js/webrtc.js`) mengambil kredensial dengan timeout 3,5 detik, cache 6 jam, backoff gagal 60 detik; kalau gagal, pakai STUN saja.
+   - Secret tidak pernah masuk client/repo; kalau secret belum di-set, Worker membalas 500 `turn_key_not_configured` dan aplikasi tetap jalan dengan STUN.
 
 ---
 
@@ -62,3 +80,5 @@ Pengguna bisa melihat tampilan diri sendiri dan pasangan **langsung di dalam kot
 - [x] Sesi 3 Pose (5 detik), Retake 1 Pose, Export/Share PNG `1080 × 2700`
 - [x] `AGENTS.md` & `docs/FLOW_AND_SPEC.md`
 - [x] Live Video Preview di dalam Frame (`js/webrtc.js` + integrasi `strip.js`, `session.js`, `ui.js`)
+- [x] v15: Kamera live selalu nyala (dock `#live-dock` di Pilih Frame + PiP `#partner-pip` di Sesi Foto, termasuk setelah `done` & retake), WebRTC handshake tahan urutan acak + auto-retry + multi-elemen video, Cloudflare TURN Worker (`cloudflare/turn-worker/`) dengan fallback STUN, dan pasangan bisa langsung gabung ulang tanpa tertolak "room penuh"
+- [x] Deploy via GitHub Pages (`https://rdenmkyla.github.io/kita-booth/`), Cloudflare Worker TURN (`https://kita-booth-turn.rdenmkyla.workers.dev`)

@@ -492,26 +492,35 @@
       const w = slot.w * W;
       const h = slot.h * H;
       const data = s[slot.who] && s[slot.who][slot.pose];
-      let drawn = false;
-      if (data) {
+      const lv = opts.liveVideos && opts.liveVideos[slot.who];
+      const liveReady = !!(lv && lv.video && lv.video.readyState >= 2 && (lv.video.videoWidth || 0) > 0);
+      const tryLive = () => {
+        if (!liveReady) return false;
+        try {
+          drawPhotoCover(ctx, lv.video, slot, x, y, w, h, radius, u, !!lv.mirror);
+          return true;
+        } catch (e) {
+          return false;
+        }
+      };
+      const tryPhoto = async () => {
+        if (!data) return false;
         try {
           const img = await getPhoto(data);
           drawPhotoCover(ctx, img, slot, x, y, w, h, radius, u);
-          drawn = true;
+          return true;
         } catch (e) {
-          drawn = false;
+          return false;
         }
-      }
-      if (!drawn && opts.liveVideos && opts.liveVideos[slot.who]) {
-        const lv = opts.liveVideos[slot.who];
-        if (lv && lv.video && lv.video.readyState >= 2 && (lv.video.videoWidth || 0) > 0) {
-          try {
-            drawPhotoCover(ctx, lv.video, slot, x, y, w, h, radius, u, !!lv.mirror);
-            drawn = true;
-          } catch (e) {
-            drawn = false;
-          }
-        }
+      };
+      let drawn = false;
+      if (opts.liveFirst) {
+        // preview di halaman Pilih Frame: utamakan video live, dummy jadi cadangan
+        drawn = tryLive();
+        if (!drawn) drawn = await tryPhoto();
+      } else {
+        drawn = await tryPhoto();
+        if (!drawn) drawn = tryLive();
       }
       if (!drawn) drawPlaceholder(ctx, slot, x, y, w, h, radius, u, { noBadge: !!opts.noBadge || !!opts.thumb });
     }

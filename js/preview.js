@@ -283,13 +283,18 @@
     if (hintEl) hintEl.innerHTML = hasB
       ? 'Kolom <b>A</b> = foto kamu, kolom <b>B</b> = foto pasangan.'
       : 'Kolom <b>A</b> = foto kamu.';
-    // preview hasil strip (foto dummy sesuai palet) + badge A/B di dalam tiap kotak
+    // preview hasil strip (foto dummy sesuai palet) + badge A/B di dalam tiap kotak;
+    // kalau kamera live sudah nyala, video langsung menggantikan dummy di kotak frame.
+    const liveVideos = PB.Session && PB.Session.getLiveVideos ? PB.Session.getLiveVideos() : null;
+    const renderOpts = { dateOn: state.dateOn, caption: frame.caption, liveVideos, liveFirst: !!liveVideos };
     if (canvas) {
+      if (liveVideos) {
+        if (canvas.width !== 360 || canvas.height !== 900) { canvas.width = 360; canvas.height = 900; }
+      } else if (canvas.width !== 432 || canvas.height !== 1080) {
+        canvas.width = 432; canvas.height = 1080;
+      }
       try {
-        await PB.Strip.render(canvas, frame, dummyShots(frame), {
-          dateOn: state.dateOn,
-          caption: frame.caption
-        });
+        await PB.Strip.render(canvas, frame, dummyShots(frame), renderOpts);
       } catch (e) {
         // jangan diam: preview kosong adalah bug yang harus ketauan di console
         console.warn('[kita-booth] render preview gagal:', e);

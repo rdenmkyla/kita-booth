@@ -14,5 +14,8 @@
  */
 window.PB_CONFIG = {
   SUPABASE_URL: "https://wdskcqkvsvamoqlwcine.supabase.co",
-  SUPABASE_ANON_KEY: "sb_publishable_uIX2j4iuQ3y-MwMhRfzwGA_36DbpnMS"
+  SUPABASE_ANON_KEY: "sb_publishable_uIX2j4iuQ3y-MwMhRfzwGA_36DbpnMS",
+  // Cloudflare Worker yang memberi kredensial TURN sementara
+  // (lihat cloudflare/turn-worker/). Kosong = cuma pakai STUN publik.
+  TURN_ENDPOINT: "https://kita-booth-turn.rdenmkyla.workers.dev/turn-credentials"
 };

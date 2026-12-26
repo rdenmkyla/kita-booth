@@ -247,6 +247,7 @@
       UI.updateMirrorUI();
       UI.updateOverlay();
       UI.updateControls();
+      UI.updateLivePreviewUI();
       syncLiveLoop();
     } catch (err) {
       state.cameraReady = false;
@@ -263,6 +264,7 @@
         : ((err && err.message) || 'Kamera gagal dibuka'), 'error', 5200);
     }
     UI.updateControls();
+    UI.updateLiveCamUI();
   }
 
   async function switchCamera() {
@@ -286,12 +288,14 @@
   let liveCanvas = null;
 
   function buildLiveVideos() {
-    if (!state.livePreviewOn || state.view !== 'room') return null;
-    if (state.phase === 'done' && !state.retakeMode) return null;
+    if (!state.livePreviewOn) return null;
+    const onFrame = state.view === 'frame';
+    if (!onFrame && state.view !== 'room') return null;
+    if (!onFrame && state.phase === 'done' && !state.retakeMode) return null;
     const out = {};
     const mine = S.mySide();
-    const localVid = $('camera-video');
-    if (state.cameraReady && localVid && localVid.readyState >= 2) {
+    const localVid = onFrame ? ($('self-dock-video') || $('camera-video')) : $('camera-video');
+    if (state.cameraReady && localVid && localVid.readyState >= 2 && (localVid.videoWidth || 0) > 0) {
       out[mine] = { video: localVid, mirror: !!state.mirror };
     }
     if (state.mode === 'room' && state.partner && PB.RTC) {
@@ -305,12 +309,43 @@
   }
 
   async function renderLiveTick() {
-    if (liveRendering || !state.activeFrame || state.view !== 'room') return;
+    if (liveRendering) return;
+    const view = state.view;
+    if (view !== 'room' && view !== 'frame') return;
     const liveVideos = buildLiveVideos();
     if (!liveVideos) return;
     liveRendering = true;
     try {
       if (!liveCanvas) liveCanvas = document.createElement('canvas');
+
+      // Halaman Pilih Frame: live video masuk ke kotak-kotak frame yang lagi dipilih.
+      if (view === 'frame') {
+        const frame = state.activeFrame;
+        const target = $('preview-strip-canvas');
+        if (!frame || !target) return;
+        const lw = 360;
+        const lh = 900;
+        if (liveCanvas.width !== lw || liveCanvas.height !== lh) {
+          liveCanvas.width = lw;
+          liveCanvas.height = lh;
+        }
+        await PB.Strip.render(liveCanvas, frame, PB.Preview.dummyShots(frame), {
+          dateOn: state.dateOn,
+          caption: S.currentCaption(),
+          liveVideos,
+          liveFirst: true
+        });
+        if (state.view !== 'frame') return;
+        if (target.width !== lw || target.height !== lh) {
+          target.width = lw;
+          target.height = lh;
+        }
+        const ctx = target.getContext('2d');
+        ctx.clearRect(0, 0, lw, lh);
+        ctx.drawImage(liveCanvas, 0, 0);
+        return;
+      }
+
       const lw = Math.round(PB.Frames.STRIP_W / 2); // 540x1350 biar mulus & hemat baterai HP
       const lh = Math.round(PB.Frames.STRIP_H / 2);
       if (liveCanvas.width !== lw || liveCanvas.height !== lh) {
@@ -347,26 +382,33 @@
     }
   }
 
-  function syncLiveLoop() {
-    const shouldRun = state.livePreviewOn && state.view === 'room' && (state.phase !== 'done' || state.retakeMode);
-    if (shouldRun && !liveTimer) {
-      liveTimer = setInterval(() => {
-        if (!state.livePreviewOn || state.view !== 'room' || (state.phase === 'done' && !state.retakeMode)) {
-          stopLiveLoop();
-          return;
-        }
-        renderLiveTick();
-      }, 60); // ~16 FPS: halus buat preview pose & hemat baterai
-      renderLiveTick();
-    } else if (!shouldRun && liveTimer) {
-      stopLiveLoop();
+  function liveLoopAllowed() {
+    if (!state.livePreviewOn) return false;
+    if (state.view === 'frame') {
+      return !!state.mode && (state.cameraReady || !!(PB.RTC && PB.RTC.hasRemoteVideo && PB.RTC.hasRemoteVideo()));
     }
+    if (state.view === 'room') return state.phase !== 'done' || state.retakeMode;
+    return false;
+  }
+
+  function syncLiveLoop() {
+    stopLiveLoop();
+    if (!liveLoopAllowed()) return;
+    const delay = state.view === 'frame' ? 80 : 60; // ~12 fps di Pilih Frame, ~16 fps di Sesi Foto
+    liveTimer = setInterval(() => {
+      if (!liveLoopAllowed()) {
+        stopLiveLoop();
+        return;
+      }
+      renderLiveTick();
+    }, delay);
+    renderLiveTick();
   }
 
   async function renderStripPreview() {
     if (!state.activeFrame) return;
     const seq = ++state.renderSeq;
-    const liveVideos = buildLiveVideos();
+    const liveVideos = state.view === 'room' ? buildLiveVideos() : null;
     const tmp = document.createElement('canvas');
     tmp.width = liveVideos ? Math.round(PB.Frames.STRIP_W / 2) : PB.Frames.STRIP_W;
     tmp.height = liveVideos ? Math.round(PB.Frames.STRIP_H / 2) : PB.Frames.STRIP_H;
@@ -1094,7 +1136,7 @@
 
   PB.Session = {
     createRoom, joinRoom, startSolo, enterRoom, leaveRoom, startCamera, switchCamera,
-    renderStripPreview, syncLiveLoop, stopLiveLoop, applyDateOn, startSession, cancelSession, finishSession,
+    renderStripPreview, getLiveVideos: buildLiveVideos, syncLiveLoop, stopLiveLoop, applyDateOn, startSession, cancelSession, finishSession,
     downloadStrip, shareStrip, startRetake, handleMessage, onPartnerChange
   };
 })();

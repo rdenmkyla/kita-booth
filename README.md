@@ -8,10 +8,12 @@ Photobooth online **100% gratis** buat kalian berdua yang lagi LDR. Berdua beda 
 - **Foto nggak disimpan di server mana pun.** Foto dan frame cuma "lewat" sebentar, langsung hilang setelah sesi/room ditutup.
 - **Tanpa desain berhak cipta.** Semua 4 frame bawaan digambar sendiri pakai Canvas.
 
-> **Status (v13):** sudah dites end-to-end di Chrome untuk **Mode Solo**, **Mode lokal (2 tab)**, dan **Mode online lewat proyek Supabase sungguhan** (bikin room, gabung lewat handshake berpasangan, sinkron frame & tanggal dua arah, sesi pose, retake 1 pose dari dua sisi, unduh PNG 1080×2700, kirim frame custom 7 potongan, pasangan keluar lalu gabung lagi, **orang ketiga yang tahu kode room ditolak "Room sudah penuh"**, pesan dari pengirim asing diabaikan). Halaman **Pilih Frame**: 38 frame (4 bawaan + 34 template, 8 kategori, pencarian, acak yang tidak reset saat klik template & cuma satu kartu terpilih), thumbnail lebih besar dengan palet warna yang lebih tegas & beragam, dummy preview polos tanpa ikon musik (cuma badge A1–B3 di dalam tiap kotak), di HP preview ringkas (strip di kiri, info di kanan) sehingga galeri frame langsung kelihatan di layar pertama, kategori satu baris geser, tombol Lanjut Foto nempel bawah layar, teks kecil lebih gelap biar kebaca. Sesi foto: kotak panduan kamera 3:4 persis area foto, di tengah, countdown fix 5 detik, retake, konfirmasi sebelum keluar kalau strip belum diunduh. **Mode Solo** 3 pose satu kolom tanpa kolom B, bagikan/simpan, animasi halus & ramah reduced-motion, PWA/offline shell, link undangan room, latar hati melayang. Kode dipecah jadi modul kecil (`state`, `ui`, `transfer`, `preview`, `session`, `main`) tanpa build tool. Editor frame custom & galeri strip lokal sudah dicabut dari UI — frame lama tetap bisa dipilih.
+> **Status (v15):** sudah dites end-to-end di Chrome untuk **Mode Solo**, **Mode lokal (2 tab)**, dan **Mode online lewat proyek Supabase sungguhan** (bikin room, gabung lewat handshake berpasangan, sinkron frame & tanggal dua arah, sesi pose, retake 1 pose dari dua sisi, unduh PNG 1080×2700, kirim frame custom 7 potongan, pasangan keluar lalu gabung lagi, **orang ketiga yang tahu kode room ditolak "Room sudah penuh"**, pesan dari pengirim asing diabaikan). Halaman **Pilih Frame**: 38 frame (4 bawaan + 34 template, 8 kategori, pencarian, acak yang tidak reset saat klik template & cuma satu kartu terpilih), thumbnail lebih besar dengan palet warna yang lebih tegas & beragam, dummy preview polos tanpa ikon musik (cuma badge A1–B3 di dalam tiap kotak), di HP preview ringkas (strip di kiri, info di kanan) sehingga galeri frame langsung kelihatan di layar pertama, kategori satu baris geser, tombol Lanjut Foto nempel bawah layar, teks kecil lebih gelap biar kebaca. Sesi foto: kotak panduan kamera 3:4 persis area foto, di tengah, countdown fix 5 detik, retake, konfirmasi sebelum keluar kalau strip belum diunduh. **Mode Solo** 3 pose satu kolom tanpa kolom B, bagikan/simpan, animasi halus & ramah reduced-motion, PWA/offline shell, link undangan room, latar hati melayang. Kode dipecah jadi modul kecil (`state`, `ui`, `transfer`, `preview`, `session`, `main`) tanpa build tool. Editor frame custom & galeri strip lokal sudah dicabut dari UI — frame lama tetap bisa dipilih.
+
+**Update v14–v15 (live video pasangan):** Selain live preview di dalam kotak frame, kamera sekarang **nyala terus selama di room** (pilih frame → countdown → foto → hasil/retake → ganti frame): di halaman Pilih Frame ada dock kecil berisi kamera kamu + pasangan (`#live-dock`), di halaman Sesi Foto ada PiP pasangan di pojok bingkai kamera (`#partner-pip`). WebRTC video-only (`audio: false`) memakai STUN publik + kredensial TURN sementara dari Cloudflare Worker (`cloudflare/turn-worker/`, endpoint di `PB_CONFIG.TURN_ENDPOINT`), dengan handshake `rtc-ready` setelah track lokal siap, auto-retry saat gagal, dan fallback STUN kalau TURN tidak tersedia. Deploy aktif lewat GitHub Pages.
 
 **Link:**
-- 🌐 Situs online: <https://kita-booth.netlify.app>
+- 🌐 Situs online: <https://rdenmkyla.github.io/kita-booth/>
 - 💻 Repo GitHub: <https://github.com/rdenmkyla/kita-booth>
 
 ---
@@ -52,6 +54,7 @@ Photobooth online **100% gratis** buat kalian berdua yang lagi LDR. Berdua beda 
 | Mode Solo | Buat tes cepat atau kalau mau foto sendiri. Semua frame (bawaan maupun template) tetap bisa dipilih, tapi tampil sebagai **3 pose dalam satu kolom** (hanya A, tanpa kolom B) — jadi bisa foto sendiri lengkap 3 pose lalu unduh strip 1080×2700. |
 | Mode lokal | Tanpa Supabase: `Buat Room` / `Gabung` jalan lewat `BroadcastChannel` — cuma buat 2 tab di browser yang sama, dengan handshake & batas 2 orang yang sama seperti mode online. |
 | Kamera | Mirror on/off, ganti kamera depan/belakang (kalau perangkat mendukung), overlay panduan selalu nyala, fallback pesan ramah kalau kamera diblokir (termasuk browser dalam aplikasi seperti Instagram/TikTok). |
+| Kamera live terus nyala | Begitu masuk room/solo, kamera langsung menyala dan tetap hidup sampai keluar room. Di halaman Pilih Frame ada dock 2 tile (kamu + pasangan), di halaman Sesi Foto ada PiP pasangan di pojok bingkai kamera — termasuk saat countdown, setelah sesi selesai, dan saat retake. WebRTC video-only (tanpa mikrofon), auto-reconnect kalau jaringan putus sebentar, dan tetap jalan dengan STUN saja kalau TURN gagal. |
 | PWA / offline | Bisa di-install ke home screen (Android/desktop) lewat menu browser; shell aplikasi (HTML/CSS/JS/font/ikon) di-cache service worker jadi tetap kebuka walau internet putus (room online & Supabase tetap butuh internet). |
 | Tahan gangguan | Foto pakai ack + retry otomatis, frame custom dikirim per-chunk dengan konfirmasi, kalau koneksi putus strip yang sudah jadi tetap bisa diunduh. |
 
@@ -165,6 +168,23 @@ Bagikan alamat itu ke pasangan (boleh pakai nama repo lain, alamatnya ikut menye
 - Buka halaman → isi nama panggilan → **Buat Room** → bagikan kode (tombol **Salin**).
 - Pasangan buka alamat yang sama → isi nama → tempel kode → **Gabung**.
 - Kamu (pembuat room) yang menekan **Mulai 3 Pose**. Hitung mundur dan pengambilan foto jalan di dua perangkat.
+
+### TURN pakai Cloudflare Worker (opsional, biar video pasangan nyambung di jaringan ketat)
+
+STUN gratis sudah cukup untuk banyak jaringan, tapi kalau salah satu pihak di belakang Wi-Fi kantor/kampus/NAT ketat, video pasangan butuh **TURN** sebagai relay. Repo ini menyertakan Worker siap pakai di `cloudflare/turn-worker/`:
+
+1. Buka Cloudflare Dashboard → **Realtime** → **TURN Server** → buat TURN key. Salin **Key ID** dan **API Token** (secret).
+2. Simpan keduanya sebagai secret Worker (jangan pernah ditulis di file client/repo):
+   ```bash
+   cd cloudflare/turn-worker
+   wrangler secret put TURN_KEY_ID
+   wrangler secret put TURN_KEY_API_TOKEN
+   ```
+3. Deploy Worker (kalau belum): `wrangler deploy` dari folder yang sama. URL default: `https://kita-booth-turn.<subdomain>.workers.dev`.
+4. Pastikan `TURN_ENDPOINT` di `js/config.js` menunjuk ke `https://kita-booth-turn.rdenmkyla.workers.dev/turn-credentials` (sudah terisi di repo ini). Origin `https://rdenmkyla.github.io` sudah diizinkan di `wrangler.toml` (`ALLOWED_ORIGINS`).
+5. Tes: `curl -H "Origin: https://rdenmkyla.github.io" https://kita-booth-turn.rdenmkyla.workers.dev/turn-credentials` harus mengembalikan `{"iceServers":[...]}` berisi `turn:...`. Kalau secret belum di-set, balasannya 500 dan aplikasi otomatis pakai STUN saja.
+
+Kredensial TURN dari Worker berlaku 24 jam dan di-cache 6 jam di browser; Worker membatasinya hanya untuk origin yang diizinkan. Kuota gratis Cloudflare TURN 1.000 GB/bulan, lebih dari cukup untuk berdua.
 
 ---
 
